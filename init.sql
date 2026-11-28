@@ -3,7 +3,7 @@
 -- ============================================================
 
 -- Roles
-CREATE TYPE user_role AS ENUM ('superadmin', 'company_admin', 'company_user');
+CREATE TYPE user_role AS ENUM ('superadmin', 'company_admin', 'company_user', 'inventory_manager');
 
 -- Companies table
 CREATE TABLE IF NOT EXISTS companies (
@@ -16,8 +16,8 @@ CREATE TABLE IF NOT EXISTS companies (
     logo_url    TEXT,
     is_active   BOOLEAN DEFAULT TRUE,
     plan        VARCHAR(50) DEFAULT 'basic',
-    created_at  TIMESTAMP DEFAULT NOW(),
-    updated_at  TIMESTAMP DEFAULT NOW()
+    created_at  TIMESTAMPTZ DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Users table
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     role          user_role DEFAULT 'company_user',
     is_active     BOOLEAN DEFAULT TRUE,
     avatar_url    TEXT,
-    created_at    TIMESTAMP DEFAULT NOW()
+    created_at    TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Categories table (per company)
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS categories (
     company_id  INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
     name        VARCHAR(100) NOT NULL,
     description TEXT,
-    created_at  TIMESTAMP DEFAULT NOW()
+    created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Products table (per company)
@@ -57,8 +57,8 @@ CREATE TABLE IF NOT EXISTS products (
     stock_minimum   INT DEFAULT 0,
     unit            VARCHAR(30) DEFAULT 'unit',
     is_active       BOOLEAN DEFAULT TRUE,
-    created_at      TIMESTAMP DEFAULT NOW(),
-    updated_at      TIMESTAMP DEFAULT NOW(),
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(company_id, code)
 );
 
@@ -67,13 +67,13 @@ CREATE TABLE IF NOT EXISTS sales (
     id              SERIAL PRIMARY KEY,
     company_id      INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
     user_id         INT REFERENCES users(id),
-    sale_date       TIMESTAMP DEFAULT NOW(),
+    sale_date       TIMESTAMPTZ DEFAULT NOW(),
     total_amount    NUMERIC(12,2) DEFAULT 0,
     discount        NUMERIC(12,2) DEFAULT 0,
     payment_method  VARCHAR(30) DEFAULT 'efectivo',
     notes           TEXT,
     status          VARCHAR(30) DEFAULT 'completed',
-    created_at      TIMESTAMP DEFAULT NOW()
+    created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Sale items (detail)
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS inventory_movements (
     new_stock       INT,
     reason          TEXT,
     reference_id    INT,   -- sale_id or purchase_id
-    created_at      TIMESTAMP DEFAULT NOW()
+    created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ============================================================
@@ -142,6 +142,15 @@ SELECT
     c.id, 'demo_userpos', 'demopos@empresa.com', 'Usuario POS Demo',
     '$2b$12$.0qPdF9oYRsJQg8vpj/Dguiht2idu4TDv4xGsdGNwqutvMilzW2W.',
     'company_user'
+FROM companies c WHERE c.ruc = '20123456780'
+ON CONFLICT DO NOTHING;
+
+-- Demo inventory manager (password: almacen123)
+INSERT INTO users (company_id, username, email, full_name, hashed_password, role)
+SELECT
+    c.id, 'demo_almacen', 'almacen@empresa.com', 'Encargado de Inventario Demo',
+    '$2b$12$O0xoaknJYSD79l7yIrwIZ.J3PFpckC2DcWFqtIiWAtpFgou2hfXha',
+    'inventory_manager'
 FROM companies c WHERE c.ruc = '20123456780'
 ON CONFLICT DO NOTHING;
 

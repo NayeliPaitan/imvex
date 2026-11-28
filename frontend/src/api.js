@@ -14,7 +14,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // El 401 del login es "credenciales incorrectas": se muestra el error, sin recargar.
+    const isLogin = err.config?.url?.includes('/api/auth/login')
+    if (err.response?.status === 401 && !isLogin) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'

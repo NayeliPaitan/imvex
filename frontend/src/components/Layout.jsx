@@ -16,6 +16,7 @@ const ROLE_LABELS = {
   superadmin:    'Saas Imvex',
   company_admin: 'Administrador',
   company_user:  'Cajero',
+  inventory_manager: 'Encargado de inventario',
 }
 
 const ADMIN_NAV = [
@@ -62,6 +63,14 @@ const COMPANY_NAV = [
   { to: '/company/team',       label: 'Empleados',   icon: UserCheck }, // Roles, permisos y cajeros asignados
   { to: '/company/settings',   label: 'Configuración', icon: Settings }, // Datos fiscales, ticket, sucursales
 
+]
+
+// Menú del Encargado de inventario: solo productos, categorías e inventario
+const INVENTORY_MANAGER_NAV = [
+  { section: 'Inventario' },
+  { to: '/company/inventory',  label: 'Inventario',  icon: Boxes },
+  { to: '/company/products',   label: 'Productos',   icon: Package },
+  { to: '/company/categories', label: 'Categorías',  icon: Tags },
 ]
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
@@ -279,7 +288,9 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
   }, [themeMode])
 
 
-  const navItems = isAdmin ? ADMIN_NAV : COMPANY_NAV
+  const navItems = isAdmin
+    ? ADMIN_NAV
+    : (user?.role === 'inventory_manager' ? INVENTORY_MANAGER_NAV : COMPANY_NAV)
   const currentUser = localUser || user
 
   const handleLogout = () => { logout(); navigate('/login') }

@@ -1,31 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, extract
-from typing import List
+from typing import Dict, List
 from decimal import Decimal
-from datetime import date, datetime, timezone
-import pytz
 
 from database import get_db
 import models, schemas
-from auth import get_current_user
+from auth import require_roles, get_company_id, get_current_user
+from timeutils import today_lima, lima_day_bounds, to_lima
 
-router = APIRouter(prefix="/api/sales", tags=["sales"])
-
-LIMA_TZ = pytz.timezone("America/Lima")
-
-def _get_company_id(current_user: models.User) -> int:
-    if current_user.company_id is None:
-        raise HTTPException(status_code=403, detail="Sin empresa asignada")
-    return current_user.company_id
+R = models.UserRole
+router = APIRouter(
+    prefix="/api/sales", tags=["sales"],
+    dependencies=[Depends(require_roles(R.company_admin, R.company_user))],
+)
 
 
 @router.get("", response_model=List[schemas.SaleOut])
 def list_sales(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    company_id: int = Depends(get_company_id),
 ):
-    company_id = _get_company_id(current_user)
     return (
         db.query(models.Sale)
         .options(joinedload(models.Sale.items).joinedload(models.SaleItem.product))
@@ -39,17 +33,17 @@ def list_sales(
 @router.get("/today", response_model=List[schemas.SaleOut])
 def sales_today(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    company_id: int = Depends(get_company_id),
 ):
     """Ventas del día actual (hora Lima)."""
-    company_id = _get_company_id(current_user)
-    today = date.today()
+    start, end = lima_day_bounds()
     return (
         db.query(models.Sale)
         .options(joinedload(models.Sale.items).joinedload(models.SaleItem.product))
         .filter(
             models.Sale.company_id == company_id,
-            func.date(models.Sale.sale_date) == today,
+            models.Sale.sale_date >= start,
+            models.Sale.sale_date < end,
             models.Sale.status == "completed",
         )
         .order_by(models.Sale.sale_date.desc())
@@ -57,21 +51,22 @@ def sales_today(
     )
 
 
-@router.get("/cierre", )
+@router.get("/cierre")
 def cierre_caja(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    company_id: int = Depends(get_company_id),
 ):
     """Resumen de cierre de caja del día actual."""
-    company_id = _get_company_id(current_user)
-    today = date.today()
+    today = today_lima()
+    start, end = lima_day_bounds(today)
 
     sales = (
         db.query(models.Sale)
         .options(joinedload(models.Sale.items).joinedload(models.SaleItem.product))
         .filter(
             models.Sale.company_id == company_id,
-            func.date(models.Sale.sale_date) == today,
+            models.Sale.sale_date >= start,
+            models.Sale.sale_date < end,
             models.Sale.status == "completed",
         )
         .all()
@@ -101,7 +96,7 @@ def cierre_caja(
         "detalle": [
             {
                 "id": s.id,
-                "hora": s.sale_date.strftime("%H:%M"),
+                "hora": to_lima(s.sale_date).strftime("%H:%M"),
                 "total": float(s.total_amount),
                 "descuento": float(s.discount),
                 "metodo": s.payment_method,
@@ -120,33 +115,52 @@ def cierre_caja(
 def create_sale(
     payload: schemas.SaleCreate,
     db: Session = Depends(get_db),
+    company_id: int = Depends(get_company_id),
     current_user: models.User = Depends(get_current_user),
 ):
-    company_id = _get_company_id(current_user)
-    total = Decimal("0")
-    items_to_create = []
-
+    # Agrupar líneas duplicadas del mismo producto
+    requested: Dict[int, int] = {}
     for item in payload.items:
-        product = db.query(models.Product).filter(
-            models.Product.id == item.product_id,
+        requested[item.product_id] = requested.get(item.product_id, 0) + item.quantity
+
+    # Bloquear las filas (orden estable por id para evitar interbloqueos) antes de validar stock
+    products = (
+        db.query(models.Product)
+        .filter(
+            models.Product.id.in_(list(requested)),
             models.Product.company_id == company_id,
             models.Product.is_active == True,
-        ).first()
+        )
+        .order_by(models.Product.id)
+        .with_for_update()
+        .all()
+    )
+    by_id = {p.id: p for p in products}
+
+    subtotal_total = Decimal("0")
+    items_to_create = []
+    for product_id, quantity in requested.items():
+        product = by_id.get(product_id)
         if not product:
-            raise HTTPException(status_code=404, detail=f"Producto {item.product_id} no encontrado")
-        if product.stock < item.quantity:
+            raise HTTPException(status_code=404, detail=f"Producto {product_id} no encontrado")
+        if product.stock < quantity:
             raise HTTPException(
                 status_code=400,
                 detail=f"Stock insuficiente para '{product.name}'. Disponible: {product.stock}"
             )
-        subtotal = item.unit_price * item.quantity
-        total += subtotal
-        items_to_create.append((product, item, subtotal))
+        unit_price = Decimal(product.sale_price or 0)  # precio fijado por el servidor
+        subtotal = unit_price * quantity
+        subtotal_total += subtotal
+        items_to_create.append((product, quantity, unit_price, subtotal))
+
+    if payload.discount > subtotal_total:
+        raise HTTPException(status_code=400, detail="El descuento no puede superar el subtotal")
+    total = subtotal_total - payload.discount
 
     sale = models.Sale(
         company_id=company_id,
         user_id=current_user.id,
-        total_amount=total - payload.discount,
+        total_amount=total,
         discount=payload.discount,
         payment_method=payload.payment_method,
         notes=payload.notes,
@@ -154,14 +168,14 @@ def create_sale(
     db.add(sale)
     db.flush()
 
-    for product, item, subtotal in items_to_create:
+    for product, quantity, unit_price, subtotal in items_to_create:
         prev_stock = product.stock
-        product.stock -= item.quantity
+        product.stock -= quantity
         db.add(models.SaleItem(
             sale_id=sale.id,
-            product_id=item.product_id,
-            quantity=item.quantity,
-            unit_price=item.unit_price,
+            product_id=product.id,
+            quantity=quantity,
+            unit_price=unit_price,
             subtotal=subtotal,
         ))
         db.add(models.InventoryMovement(
@@ -169,7 +183,7 @@ def create_sale(
             product_id=product.id,
             user_id=current_user.id,
             movement_type="out",
-            quantity=item.quantity,
+            quantity=quantity,
             previous_stock=prev_stock,
             new_stock=product.stock,
             reason=f"Venta #{sale.id}",
@@ -185,9 +199,8 @@ def create_sale(
 def get_sale(
     sale_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    company_id: int = Depends(get_company_id),
 ):
-    company_id = _get_company_id(current_user)
     sale = (
         db.query(models.Sale)
         .options(joinedload(models.Sale.items).joinedload(models.SaleItem.product))

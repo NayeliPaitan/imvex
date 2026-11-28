@@ -186,8 +186,8 @@ export default function AdminCompanies() {
     addToast('Usuario eliminado', 'success'); refreshUsers(company.id)
   }
 
-  const ROLE_LABELS = { company_admin:'Admin', company_user:'Cajero' }
-  const ROLE_COLORS = { company_admin:'badge-info', company_user:'badge-accent' }
+  const ROLE_LABELS = { company_admin:'Admin', company_user:'Cajero', inventory_manager:'Enc. inventario' }
+  const ROLE_COLORS = { company_admin:'badge-info', company_user:'badge-accent', inventory_manager:'badge-info' }
 
   return (
     <Layout isAdmin>
@@ -384,6 +384,7 @@ export default function AdminCompanies() {
                   <select className="form-input" value={userForm.role} onChange={e => setUserForm({...userForm, role:e.target.value})}>
                     <option value="company_admin">Admin empresa</option>
                     <option value="company_user">Cajero (POS)</option>
+                    <option value="inventory_manager">Encargado de inventario</option>
                   </select>
                 </div>
               </div>

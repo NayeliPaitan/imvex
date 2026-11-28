@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import timedelta
-import base64, imghdr
+import base64
 
 from database import get_db
 import models, schemas
+from imageutils import detect_image_type
 from auth import verify_password, create_access_token, get_current_user, get_password_hash, ACCESS_TOKEN_EXPIRE_MINUTES
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -16,7 +17,7 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos")
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Usuario inactivo")
+        raise HTTPException(status_code=403, detail="Usuario inactivo")
     token = create_access_token({"sub": user.username}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     return schemas.Token(
         access_token=token, token_type="bearer",
@@ -60,7 +61,7 @@ async def upload_avatar(
         raise HTTPException(status_code=400, detail="La imagen no puede superar 2MB")
 
     # Detect type
-    img_type = imghdr.what(None, h=contents)
+    img_type = detect_image_type(contents)
     if img_type not in ("jpeg", "png", "gif", "webp"):
         raise HTTPException(status_code=400, detail="Formato no válido. Usa JPG, PNG o WEBP")
 

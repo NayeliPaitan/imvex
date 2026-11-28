@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, model_validator
 from typing import Optional, List
 from datetime import datetime
 from decimal import Decimal
@@ -87,10 +87,10 @@ class ProductCreate(BaseModel):
     code: Optional[str] = None
     name: str
     description: Optional[str] = None
-    unit_cost: Decimal = Decimal("0")
-    sale_price: Decimal = Decimal("0")
-    stock: int = 0
-    stock_minimum: int = 0
+    unit_cost: Decimal = Field(default=Decimal("0"), ge=0)
+    sale_price: Decimal = Field(default=Decimal("0"), ge=0)
+    stock: int = Field(default=0, ge=0)
+    stock_minimum: int = Field(default=0, ge=0)
     unit: str = "unidad"
 
 class ProductUpdate(BaseModel):
@@ -98,10 +98,10 @@ class ProductUpdate(BaseModel):
     code: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None
-    unit_cost: Optional[Decimal] = None
-    sale_price: Optional[Decimal] = None
-    stock: Optional[int] = None
-    stock_minimum: Optional[int] = None
+    unit_cost: Optional[Decimal] = Field(default=None, ge=0)
+    sale_price: Optional[Decimal] = Field(default=None, ge=0)
+    stock: Optional[int] = Field(default=None, ge=0)
+    stock_minimum: Optional[int] = Field(default=None, ge=0)
     unit: Optional[str] = None
     is_active: Optional[bool] = None
 
@@ -124,12 +124,13 @@ class ProductOut(BaseModel):
 # ─── Sale ─────────────────────────────────────────────────────────────────────
 class SaleItemIn(BaseModel):
     product_id: int
-    quantity: int
-    unit_price: Decimal
+    quantity: int = Field(gt=0)
+    # El precio lo fija el servidor desde product.sale_price; se acepta pero se ignora.
+    unit_price: Optional[Decimal] = Field(default=None, ge=0)
 
 class SaleCreate(BaseModel):
-    items: List[SaleItemIn]
-    discount: Decimal = Decimal("0")
+    items: List[SaleItemIn] = Field(min_length=1)
+    discount: Decimal = Field(default=Decimal("0"), ge=0)
     payment_method: str = "efectivo"
     notes: Optional[str] = None
 
@@ -161,6 +162,16 @@ class MovementCreate(BaseModel):
     movement_type: str
     quantity: int
     reason: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _validate_quantity(self):
+        # in/out: cantidad > 0. adjustment: stock final >= 0.
+        if self.movement_type == "adjustment":
+            if self.quantity < 0:
+                raise ValueError("El stock final del ajuste no puede ser negativo")
+        elif self.quantity <= 0:
+            raise ValueError("La cantidad debe ser mayor que 0")
+        return self
 
 class MovementOut(BaseModel):
     id: int

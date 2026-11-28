@@ -242,7 +242,8 @@ export default function Login() {
             {[
               { id: 'super', role: 'Superadmin:', user: 'superadmin', pass: 'admin123', color: 'var(--accent)' },
               { id: 'empresa', role: 'Empresa:', user: 'demo_admin', pass: 'empresa123', color: 'var(--info)' },
-              { id: 'pos', role: 'Usuario POS:', user: 'demo_userpos', pass: 'empresapos', color: 'var(--info)' }
+              { id: 'pos', role: 'Usuario POS:', user: 'demo_userpos', pass: 'empresapos', color: 'var(--info)' },
+              { id: 'almacen', role: 'Encargado inventario:', user: 'demo_almacen', pass: 'almacen123', color: 'var(--info)' }
             ].map((account) => (
               <div 
                 key={account.id}

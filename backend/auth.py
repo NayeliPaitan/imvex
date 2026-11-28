@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 import bcrypt
@@ -33,7 +33,7 @@ def get_password_hash(password: str) -> str:
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
@@ -67,7 +67,29 @@ def require_superadmin(current_user: models.User = Depends(get_current_user)):
     return current_user
 
 
-def require_company_access(current_user: models.User = Depends(get_current_user)):
-    if current_user.role == models.UserRole.superadmin:
-        raise HTTPException(status_code=403, detail="Usa el panel de administración")
-    return current_user
+COMPANY_ROLES = (
+    models.UserRole.company_admin,
+    models.UserRole.inventory_manager,
+    models.UserRole.company_user,
+)
+
+
+def require_roles(*roles: models.UserRole):
+    """Dependencia que exige uno de los roles dados y que el usuario tenga empresa (tenant)."""
+    allowed = set(roles)
+
+    def checker(current_user: models.User = Depends(get_current_user)) -> models.User:
+        if current_user.role not in allowed:
+            raise HTTPException(status_code=403, detail="No tienes permisos para esta acción")
+        if current_user.company_id is None:
+            raise HTTPException(status_code=403, detail="Sin empresa asignada")
+        return current_user
+
+    return checker
+
+
+def get_company_id(current_user: models.User = Depends(get_current_user)) -> int:
+    """Empresa (tenant) del usuario autenticado."""
+    if current_user.company_id is None:
+        raise HTTPException(status_code=403, detail="Sin empresa asignada")
+    return current_user.company_id

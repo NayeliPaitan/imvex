@@ -1,10 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import List
+import base64
 
 from database import get_db
 import models, schemas
 from auth import require_superadmin, get_password_hash
+from imageutils import detect_image_type
+from models import UserRole
+
+COMPANY_ROLES = {r.value for r in UserRole if r != UserRole.superadmin}
 
 router = APIRouter(prefix="/api/admin/companies", tags=["admin-companies"])
 
@@ -93,6 +98,8 @@ def create_company_user(
     company = db.query(models.Company).filter(models.Company.id == company_id).first()
     if not company:
         raise HTTPException(status_code=404, detail="Empresa no encontrada")
+    if payload.role.value not in COMPANY_ROLES:
+        raise HTTPException(status_code=422, detail="Rol no válido para un usuario de empresa")
 
     existing = db.query(models.User).filter(
         (models.User.username == payload.username) | (models.User.email == payload.email)
@@ -160,11 +167,12 @@ def update_company_user(
             raise HTTPException(status_code=400, detail="Email ya en uso")
         user.email = payload["email"]
     if "role" in payload:
-        user.role = payload["role"]
+        if not isinstance(payload["role"], str) or payload["role"] not in COMPANY_ROLES:
+            raise HTTPException(status_code=422, detail="Rol no válido para un usuario de empresa")
+        user.role = UserRole(payload["role"])
     if "is_active" in payload:
         user.is_active = payload["is_active"]
     if "password" in payload and payload["password"]:
-        from auth import get_password_hash
         user.hashed_password = get_password_hash(payload["password"])
 
     db.commit()
@@ -206,8 +214,7 @@ async def upload_company_logo(
     if len(contents) > 3 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="El logo no puede superar 3MB")
 
-    import imghdr, base64
-    img_type = imghdr.what(None, h=contents)
+    img_type = detect_image_type(contents)
     if img_type not in ("jpeg", "png", "gif", "webp"):
         raise HTTPException(status_code=400, detail="Formato no válido. Usa JPG o PNG")
 

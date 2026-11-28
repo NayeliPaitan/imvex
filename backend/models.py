@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Enum as SAEnum
+from sqlalchemy import UniqueConstraint, Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Enum as SAEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -9,11 +9,12 @@ class UserRole(str, enum.Enum):
     superadmin = "superadmin"
     company_admin = "company_admin"
     company_user = "company_user"
+    inventory_manager = "inventory_manager"
 
 
 class Company(Base):
     __tablename__ = "companies"
-    id         = Column(Integer, primary_key=True, index=True)
+    id         = Column(Integer, primary_key=True)
     name       = Column(String(200), nullable=False)
     ruc        = Column(String(20), unique=True)
     address    = Column(Text)
@@ -32,13 +33,13 @@ class Company(Base):
 
 class User(Base):
     __tablename__ = "users"
-    id              = Column(Integer, primary_key=True, index=True)
+    id              = Column(Integer, primary_key=True)
     company_id      = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=True)
     username        = Column(String(100), unique=True, nullable=False)
     email           = Column(String(150), unique=True, nullable=False)
     full_name       = Column(String(200))
     hashed_password = Column(Text, nullable=False)
-    role            = Column(SAEnum(UserRole), default=UserRole.company_user)
+    role            = Column(SAEnum(UserRole, name="user_role"), default=UserRole.company_user)
     is_active       = Column(Boolean, default=True)
     avatar_url      = Column(Text, nullable=True)
     created_at      = Column(DateTime(timezone=True), server_default=func.now())
@@ -48,7 +49,7 @@ class User(Base):
 
 class Category(Base):
     __tablename__ = "categories"
-    id          = Column(Integer, primary_key=True, index=True)
+    id          = Column(Integer, primary_key=True)
     company_id  = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
     name        = Column(String(100), nullable=False)
     description = Column(Text)
@@ -59,7 +60,7 @@ class Category(Base):
 
 class Product(Base):
     __tablename__ = "products"
-    id            = Column(Integer, primary_key=True, index=True)
+    id            = Column(Integer, primary_key=True)
     company_id    = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
     category_id   = Column(Integer, ForeignKey("categories.id"), nullable=True)
     code          = Column(String(50))
@@ -77,11 +78,12 @@ class Product(Base):
     category   = relationship("Category", back_populates="products")
     sale_items = relationship("SaleItem", back_populates="product")
     movements  = relationship("InventoryMovement", back_populates="product")
+    __table_args__ = (UniqueConstraint("company_id", "code", name="products_company_id_code_key"),)
 
 
 class Sale(Base):
     __tablename__ = "sales"
-    id             = Column(Integer, primary_key=True, index=True)
+    id             = Column(Integer, primary_key=True)
     company_id     = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
     user_id        = Column(Integer, ForeignKey("users.id"), nullable=True)
     sale_date      = Column(DateTime(timezone=True), server_default=func.now())
@@ -98,7 +100,7 @@ class Sale(Base):
 
 class SaleItem(Base):
     __tablename__ = "sale_items"
-    id         = Column(Integer, primary_key=True, index=True)
+    id         = Column(Integer, primary_key=True)
     sale_id    = Column(Integer, ForeignKey("sales.id", ondelete="CASCADE"), nullable=False)
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     quantity   = Column(Integer, nullable=False)
@@ -110,7 +112,7 @@ class SaleItem(Base):
 
 class InventoryMovement(Base):
     __tablename__ = "inventory_movements"
-    id             = Column(Integer, primary_key=True, index=True)
+    id             = Column(Integer, primary_key=True)
     company_id     = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
     product_id     = Column(Integer, ForeignKey("products.id"), nullable=False)
     user_id        = Column(Integer, ForeignKey("users.id"), nullable=True)

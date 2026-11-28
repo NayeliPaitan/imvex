@@ -1,0 +1,42 @@
+# Mapeo entre la Tesis y el código
+
+La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa. imvex es multiempresa: todas las tablas operativas llevan `company_id`, y el backend filtra por la empresa del usuario autenticado (JWT). Las tablas existentes conservan sus nombres en inglés. Las nuevas siguen el mismo estilo.
+
+## Entidades
+
+| Tabla 34 (Tesis) | Tabla en imvex | Estado | Observaciones |
+|---|---|---|---|
+| usuarios | `users` | Existente | `rol` se implementa con el enum `user_role`, que se describe más abajo. `estado` corresponde a `is_active`. `correo` corresponde a `email`; además existe `username`. |
+| categorias | `categories` | Existente; se agrega `line` (línea) | Sprint 1 (HU-005) |
+| proveedores | `suppliers` | Nueva | Sprint 3 (HU-006). `tiempo_entrega_dias` corresponde a `lead_time_days`. |
+| productos | `products` | Existente; se agregan `supplier_id` y `manual_abc` | `codigo` corresponde a `code`; `descripcion` a `name` y `description`; `costo_unitario` a `unit_cost`; `precio_venta` a `sale_price`; `stock_actual` a `stock`. |
+| movimientos_inventario | `inventory_movements` | Existente | `tipo_movimiento` corresponde a `movement_type`, con los valores `in`, `out` y `adjustment`. Cada salida por venta se registra con `reference_id` igual al id de la venta. |
+| clasificacion_abc | `abc_classifications` | Nueva | Sprint 3 (HU-011 a HU-013) |
+| parametros_inventario | `inventory_parameters` | Nueva | Sprint 4 (HU-014 a HU-016) |
+| capital_inmovilizado | `dead_stock_records` | Nueva | Sprint 5 (HU-018 y HU-019) |
+| alertas | `alerts` | Nueva | Sprint 5 (HU-017). `tipo_alerta` toma los valores `reorder` o `dead_stock`. `estado` es `is_read`. |
+
+**Tablas propias de imvex que la Tesis no detalla:**
+- `companies`: multiempresa.
+- `sales` y `sale_items`: ventas y POS. Son la fuente de la demanda.
+- `password_reset_tokens`: HU-003.
+- `company_settings`: parámetros por empresa.
+
+## Roles
+
+| Actor (Tabla 13) | Rol en imvex | Ámbito |
+|---|---|---|
+| Administrador del sistema (A003) | `superadmin` | Panel global: empresas y usuarios |
+| Administradora (A001) | `company_admin` | Gestión completa de su empresa: configuración, ABC, capital inmovilizado, dashboard y reportes |
+| Encargado de inventario (A002) | `inventory_manager` | Productos, categorías, entradas y salidas, kardex y alertas de reposición |
+| (No descrito en la Tesis) | `company_user` | Cajero del punto de venta (POS) |
+
+## Algoritmos
+
+| Tesis | Implementación |
+|---|---|
+| Tabla 35, ClasificarABC | `backend/services/abc.py` (Sprint 3) |
+| Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (Sprint 4) |
+| Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (Sprint 5) |
+
+Este documento se actualiza al cierre de cada Sprint con las rutas reales.

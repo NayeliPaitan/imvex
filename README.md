@@ -34,6 +34,21 @@ Accede a:
 | `superadmin`   | `admin123`     | Superadmin (panel de empresas) |
 | `demo_admin`   | `empresa123`   | Demo Admin empresa             |
 | `demo_userpos` | `empresapos`   | Demo Pos empresa               |
+| `demo_almacen` | `almacen123`   | Demo Encargado de inventario   |
+
+---
+
+## Migraciones y pruebas
+
+- El esquema se versiona con Alembic (`backend/migrations/`). Al iniciar, `backend/entrypoint.sh` ejecuta
+  `alembic upgrade head`; si la base viene de `init.sql` y no tiene `alembic_version`, primero hace
+  `alembic stamp 0001_baseline`.
+- Pruebas (usan la base `imvex_test` del mismo servidor, que se crea y migra sola):
+  ```bash
+  docker compose exec backend pytest -q
+  ```
+- Variables de entorno de referencia: `.env.example`.
+- Roles de empresa: `company_admin`, `inventory_manager` (Encargado de inventario) y `company_user` (cajero/POS).
 
 ---
 
@@ -162,7 +177,7 @@ cd backend
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-DATABASE_URL=postgresql://admin:admin123@localhost:5432/imvex uvicorn main:app --reload
+DATABASE_URL=postgresql://admin:admin123@localhost:5432/inventory_system alembic upgrade head && uvicorn main:app --reload
 ```
 
 ### Frontend

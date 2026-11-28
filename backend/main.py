@@ -1,11 +1,5 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from database import engine, Base
-import models
-
-# Create all tables
-Base.metadata.create_all(bind=engine)
-
 from routers import auth, companies, products, sales, inventory
 
 app = FastAPI(
