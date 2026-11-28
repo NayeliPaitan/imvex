@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List
 import base64
@@ -101,9 +102,9 @@ def create_company_user(
     if payload.role.value not in COMPANY_ROLES:
         raise HTTPException(status_code=422, detail="Rol no válido para un usuario de empresa")
 
-    existing = db.query(models.User).filter(
-        (models.User.username == payload.username) | (models.User.email == payload.email)
-    ).first()
+    if db.query(models.User.id).filter(func.lower(models.User.username) == payload.username.lower()).first():
+        raise HTTPException(status_code=409, detail="El nombre de usuario ya existe")
+    existing = db.query(models.User).filter(models.User.email == payload.email).first()
     if existing:
         raise HTTPException(status_code=400, detail="El usuario o email ya existe")
 

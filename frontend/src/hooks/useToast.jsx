@@ -1,21 +1,32 @@
-import { useState, useCallback } from 'react'
+import { useSyncExternalStore } from 'react'
 
-export function useToast() {
-  const [toasts, setToasts] = useState([])
+// Almacén global de avisos: cualquier componente puede llamar a addToast (incluido el modal de
+// perfil) y un único <ToastHost /> montado en main.jsx los muestra.
+let toasts = []
+const listeners = new Set()
 
-  const addToast = useCallback((message, type = 'info') => {
-    const id = Date.now()
-    setToasts(prev => [...prev, { id, message, type }])
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 3500)
-  }, [])
+const emit = () => listeners.forEach(l => l())
+const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
+const getSnapshot = () => toasts
 
-  const ToastContainer = () => (
+function addToast(message, type = 'info') {
+  const id = `${Date.now()}-${Math.random()}`
+  toasts = [...toasts, { id, message, type }]
+  emit()
+  setTimeout(() => { toasts = toasts.filter(t => t.id !== id); emit() }, 3500)
+}
+
+export function ToastHost() {
+  const items = useSyncExternalStore(subscribe, getSnapshot)
+  return (
     <div className="toast-container">
-      {toasts.map(t => (
+      {items.map(t => (
         <div key={t.id} className={`toast toast-${t.type}`}>{t.message}</div>
       ))}
     </div>
   )
+}
 
-  return { addToast, ToastContainer }
+export function useToast() {
+  return { addToast }
 }

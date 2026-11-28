@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, Field, model_validator
-from typing import Optional, List
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Optional, List, Literal
 from datetime import datetime
 from decimal import Decimal
 from models import UserRole
@@ -16,6 +16,27 @@ class Token(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+def _check_password(value: str) -> str:
+    """8 a 72 caracteres; bcrypt solo admite 72 bytes, así que también se limita la longitud en bytes."""
+    if len(value) < 8 or len(value) > 72:
+        raise ValueError("La contraseña debe tener entre 8 y 72 caracteres")
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("La contraseña es demasiado larga (máximo 72 bytes)")
+    return value
+
+
+class ProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, max_length=200)
+    avatar_url: Optional[str] = None
+    current_password: Optional[str] = None
+    new_password: Optional[str] = None
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password(cls, v):
+        return v if v is None else _check_password(v)
 
 # ─── Company ──────────────────────────────────────────────────────────────────
 class CompanyCreate(BaseModel):
@@ -56,6 +77,76 @@ class UserCreate(BaseModel):
     password: str
     role: UserRole = UserRole.company_user
 
+def _check_email(value: str) -> str:
+    value = value.strip()
+    if len(value) > 150 or "@" not in value or value.startswith("@") or value.endswith("@") or " " in value:
+        raise ValueError("Correo electrónico no válido")
+    return value
+
+
+def _check_assignable_role(value):
+    if value == UserRole.superadmin:
+        raise ValueError("No se puede asignar el rol superadmin")
+    return value
+
+
+class CompanyUserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=100)
+    email: str
+    full_name: Optional[str] = Field(default=None, max_length=200)
+    password: str
+    role: UserRole = UserRole.company_user
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v):
+        v = v.strip()
+        if len(v) < 3 or " " in v:
+            raise ValueError("El usuario debe tener al menos 3 caracteres y no contener espacios")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        return _check_email(v)
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v):
+        return _check_password(v)
+
+    @field_validator("role")
+    @classmethod
+    def _role(cls, v):
+        return _check_assignable_role(v)
+
+
+class CompanyUserUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, max_length=200)
+    email: Optional[str] = None
+    role: Optional[UserRole] = None
+    is_active: Optional[bool] = None
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        return v if v is None else _check_email(v)
+
+    @field_validator("role")
+    @classmethod
+    def _role(cls, v):
+        return v if v is None else _check_assignable_role(v)
+
+
+class PasswordReset(BaseModel):
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _password(cls, v):
+        return _check_password(v)
+
+
 class UserOut(BaseModel):
     id: int
     company_id: Optional[int]
@@ -70,40 +161,102 @@ class UserOut(BaseModel):
 
 # ─── Category ─────────────────────────────────────────────────────────────────
 class CategoryCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     description: Optional[str] = None
+    line: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("El nombre es obligatorio")
+        return v
+
+    @field_validator("line")
+    @classmethod
+    def _line(cls, v):
+        return (v.strip() or None) if v is not None else None
+
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    description: Optional[str] = None
+    line: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("El nombre es obligatorio")
+        return v
+
+    @field_validator("line")
+    @classmethod
+    def _line(cls, v):
+        return (v.strip() or None) if v is not None else None
 
 class CategoryOut(BaseModel):
     id: int
     company_id: int
     name: str
     description: Optional[str]
+    line: Optional[str] = None
+    product_count: int = 0
     created_at: datetime
     model_config = {"from_attributes": True}
 
 # ─── Product ──────────────────────────────────────────────────────────────────
+def _clean_code(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("El código es obligatorio")
+    return v
+
+
 class ProductCreate(BaseModel):
     category_id: Optional[int] = None
-    code: Optional[str] = None
-    name: str
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=200)
     description: Optional[str] = None
     unit_cost: Decimal = Field(default=Decimal("0"), ge=0)
     sale_price: Decimal = Field(default=Decimal("0"), ge=0)
     stock: int = Field(default=0, ge=0)
     stock_minimum: int = Field(default=0, ge=0)
     unit: str = "unidad"
+    manual_abc: Optional[Literal["A", "B", "C"]] = None
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v):
+        return _clean_code(v)
 
 class ProductUpdate(BaseModel):
     category_id: Optional[int] = None
-    code: Optional[str] = None
-    name: Optional[str] = None
+    code: Optional[str] = Field(default=None, max_length=50)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = None
     unit_cost: Optional[Decimal] = Field(default=None, ge=0)
     sale_price: Optional[Decimal] = Field(default=None, ge=0)
-    stock: Optional[int] = Field(default=None, ge=0)
     stock_minimum: Optional[int] = Field(default=None, ge=0)
     unit: Optional[str] = None
+    manual_abc: Optional[Literal["A", "B", "C"]] = None
     is_active: Optional[bool] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _stock_not_editable(cls, data):
+        # El stock solo cambia mediante movimientos de inventario (defecto D4 del Sprint 0).
+        if isinstance(data, dict) and "stock" in data:
+            raise ValueError("El stock no se edita aquí: use un movimiento de inventario")
+        return data
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v):
+        return v if v is None else _clean_code(v)
 
 class ProductOut(BaseModel):
     id: int
@@ -117,6 +270,7 @@ class ProductOut(BaseModel):
     stock: int
     stock_minimum: int
     unit: str
+    manual_abc: Optional[str] = None
     is_active: bool
     category: Optional[CategoryOut] = None
     model_config = {"from_attributes": True}

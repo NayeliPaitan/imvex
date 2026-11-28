@@ -13,7 +13,7 @@ export default function Sales() {
   const [notes, setNotes] = useState('')
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
-  const { addToast, ToastContainer } = useToast()
+  const { addToast } = useToast()
 
   const load = () => api.get('/api/sales').then(r => setSales(r.data))
   const loadProducts = () => api.get('/api/products').then(r => setProducts(r.data))
@@ -79,7 +79,6 @@ export default function Sales() {
 
   return (
     <Layout theme="theme-company">
-      <ToastContainer />
       <div className="page-header">
         <div>
           <div className="page-title">Ventas</div>

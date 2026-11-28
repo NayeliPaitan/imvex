@@ -5,10 +5,10 @@ from conftest import stock_of
 
 
 @pytest.mark.parametrize("payload", [
-    {"name": "X", "unit_cost": -1},
-    {"name": "X", "sale_price": -0.01},
-    {"name": "X", "stock": -1},
-    {"name": "X", "stock_minimum": -5},
+    {"name": "X", "code": "X-1", "unit_cost": -1},
+    {"name": "X", "code": "X-1", "sale_price": -0.01},
+    {"name": "X", "code": "X-1", "stock": -1},
+    {"name": "X", "code": "X-1", "stock_minimum": -5},
 ])
 def test_producto_valores_negativos_422(client, auth_headers, admin_a, payload):
     r = client.post("/api/products", json=payload, headers=auth_headers(admin_a))

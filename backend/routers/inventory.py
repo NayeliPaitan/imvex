@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from typing import List
 import models, schemas
 from database import get_db
@@ -17,12 +18,39 @@ INVENTORY_ROLES = require_roles(R.company_admin, R.inventory_manager)
 
 # ─── Categories ───────────────────────────────────────────────────────────────
 
+def _with_count(db: Session, cats, company_id: int):
+    """Adjunta product_count (productos activos) a cada categoría."""
+    counts = dict(
+        db.query(models.Product.category_id, func.count(models.Product.id))
+        .filter(models.Product.company_id == company_id, models.Product.is_active == True,
+                models.Product.category_id.isnot(None))
+        .group_by(models.Product.category_id).all()
+    )
+    for c in cats:
+        c.product_count = counts.get(c.id, 0)
+    return cats
+
+
+def _check_name_unique(db: Session, company_id: int, name: str, exclude_id: int = None):
+    q = db.query(models.Category.id).filter(
+        models.Category.company_id == company_id,
+        func.lower(models.Category.name) == name.lower(),
+    )
+    if exclude_id is not None:
+        q = q.filter(models.Category.id != exclude_id)
+    if q.first():
+        raise HTTPException(status_code=409, detail=f"Ya existe una categoría llamada «{name}» en tu empresa")
+
+
 @router.get("/categories", response_model=List[schemas.CategoryOut], dependencies=[Depends(CATALOG_READ)])
 def list_categories(
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
 ):
-    return db.query(models.Category).filter(models.Category.company_id == company_id).all()
+    cats = db.query(models.Category).filter(
+        models.Category.company_id == company_id
+    ).order_by(models.Category.name).all()
+    return _with_count(db, cats, company_id)
 
 
 @router.post("/categories", response_model=schemas.CategoryOut, status_code=201,
@@ -32,11 +60,46 @@ def create_category(
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
 ):
+    _check_name_unique(db, company_id, payload.name)
     cat = models.Category(company_id=company_id, **payload.model_dump())
     db.add(cat)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"Ya existe una categoría llamada «{payload.name}» en tu empresa")
     db.refresh(cat)
-    return cat
+    return _with_count(db, [cat], company_id)[0]
+
+
+@router.put("/categories/{cat_id}", response_model=schemas.CategoryOut,
+            dependencies=[Depends(INVENTORY_ROLES)])
+def update_category(
+    cat_id: int,
+    payload: schemas.CategoryUpdate,
+    db: Session = Depends(get_db),
+    company_id: int = Depends(get_company_id),
+):
+    cat = db.query(models.Category).filter(
+        models.Category.id == cat_id,
+        models.Category.company_id == company_id,
+    ).first()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Categoría no encontrada")
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data and data["name"] is None:
+        data.pop("name")
+    if "name" in data:
+        _check_name_unique(db, company_id, data["name"], exclude_id=cat.id)
+    for key, value in data.items():
+        setattr(cat, key, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Ya existe una categoría con ese nombre en tu empresa")
+    db.refresh(cat)
+    return _with_count(db, [cat], company_id)[0]
 
 
 @router.delete("/categories/{cat_id}", status_code=204, dependencies=[Depends(INVENTORY_ROLES)])
@@ -51,6 +114,19 @@ def delete_category(
     ).first()
     if not cat:
         raise HTTPException(status_code=404, detail="Categoría no encontrada")
+    active = db.query(models.Product).filter(
+        models.Product.category_id == cat.id,
+        models.Product.is_active == True,
+    ).count()
+    if active:
+        raise HTTPException(
+            status_code=409,
+            detail=f"No se puede eliminar la categoría: tiene {active} producto(s) activo(s). "
+                   "Reasígnalos o elimínalos primero.",
+        )
+    # Los productos inactivos se conservan (historial de ventas); solo pierden la categoría.
+    db.query(models.Product).filter(models.Product.category_id == cat.id).update(
+        {models.Product.category_id: None}, synchronize_session=False)
     db.delete(cat)
     db.commit()
 

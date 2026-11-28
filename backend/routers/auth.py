@@ -18,7 +18,10 @@ def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Usuario inactivo")
-    token = create_access_token({"sub": user.username}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    token = create_access_token(
+        {"sub": user.username, "role": user.role.value, "company_id": user.company_id},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
     return schemas.Token(
         access_token=token, token_type="bearer",
         role=user.role.value, company_id=user.company_id,
@@ -34,16 +37,19 @@ def me(current_user: models.User = Depends(get_current_user)):
 
 @router.put("/profile", response_model=schemas.UserOut)
 def update_profile(
-    payload: dict,
+    payload: schemas.ProfileUpdate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    if "full_name" in payload:
-        current_user.full_name = payload["full_name"]
-    if "avatar_url" in payload:
-        current_user.avatar_url = payload["avatar_url"]
-    if "password" in payload and payload["password"]:
-        current_user.hashed_password = get_password_hash(payload["password"])
+    fields = payload.model_fields_set
+    if payload.new_password:
+        if not payload.current_password or not verify_password(payload.current_password, current_user.hashed_password):
+            raise HTTPException(status_code=400, detail="La contraseña actual es incorrecta")
+        current_user.hashed_password = get_password_hash(payload.new_password)
+    if "full_name" in fields:
+        current_user.full_name = payload.full_name
+    if "avatar_url" in fields:
+        current_user.avatar_url = payload.avatar_url
     db.commit()
     db.refresh(current_user)
     return current_user

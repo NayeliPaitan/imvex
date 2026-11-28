@@ -152,7 +152,7 @@ function buildCierreHTML(cierre, companyName, cashier) {
 export default function POS() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const { addToast, ToastContainer } = useToast()
+  const { addToast } = useToast()
 
   const [tab, setTab]               = useState('venta')   // venta | historial | cierre
   const [products, setProducts]     = useState([])
@@ -287,7 +287,6 @@ export default function POS() {
   // ─── Render ───────────────────────────────────────────────────────────────────
   return (
     <div style={{ height:'100vh', display:'flex', flexDirection:'column', background:'var(--bg-base)', overflow:'hidden' }} className="theme-company">
-      <ToastContainer />
 
       {/* ── Topbar ── */}
       <header style={{

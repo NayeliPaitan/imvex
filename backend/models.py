@@ -1,4 +1,4 @@
-from sqlalchemy import UniqueConstraint, Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Enum as SAEnum
+from sqlalchemy import CHAR, CheckConstraint, UniqueConstraint, Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Enum as SAEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -53,9 +53,11 @@ class Category(Base):
     company_id  = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
     name        = Column(String(100), nullable=False)
     description = Column(Text)
+    line        = Column(String(100), nullable=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
     company  = relationship("Company", back_populates="categories")
     products = relationship("Product", back_populates="category")
+    __table_args__ = (UniqueConstraint("company_id", "name", name="categories_company_id_name_key"),)
 
 
 class Product(Base):
@@ -71,6 +73,7 @@ class Product(Base):
     stock         = Column(Integer, default=0)
     stock_minimum = Column(Integer, default=0)
     unit          = Column(String(30), default="unidad")
+    manual_abc    = Column(CHAR(1), nullable=True)
     is_active     = Column(Boolean, default=True)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
     updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -78,7 +81,10 @@ class Product(Base):
     category   = relationship("Category", back_populates="products")
     sale_items = relationship("SaleItem", back_populates="product")
     movements  = relationship("InventoryMovement", back_populates="product")
-    __table_args__ = (UniqueConstraint("company_id", "code", name="products_company_id_code_key"),)
+    __table_args__ = (
+        UniqueConstraint("company_id", "code", name="products_company_id_code_key"),
+        CheckConstraint("manual_abc IN ('A', 'B', 'C')", name="ck_products_manual_abc"),
+    )
 
 
 class Sale(Base):

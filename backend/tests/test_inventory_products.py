@@ -46,7 +46,7 @@ def test_movimiento_producto_de_otra_empresa_404(client, auth_headers, db, manag
 def test_crear_producto_con_categoria_de_otra_empresa_rechazado(
         client, auth_headers, admin_a, make_category, company_b):
     cat_b = make_category(company_b, "Cat B")
-    r = client.post("/api/products", json={"name": "P", "category_id": cat_b.id},
+    r = client.post("/api/products", json={"name": "P", "code": "P-1", "category_id": cat_b.id},
                     headers=auth_headers(admin_a))
     assert r.status_code in (400, 404)
 
@@ -62,7 +62,7 @@ def test_editar_producto_con_categoria_de_otra_empresa_rechazado(
 
 
 def test_producto_con_categoria_propia_ok(client, auth_headers, admin_a, category_a):
-    r = client.post("/api/products", json={"name": "P", "category_id": category_a.id},
+    r = client.post("/api/products", json={"name": "P", "code": "P-1", "category_id": category_a.id},
                     headers=auth_headers(admin_a))
     assert r.status_code == 201
     assert r.json()["category_id"] == category_a.id

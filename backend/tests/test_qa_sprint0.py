@@ -31,7 +31,7 @@ def test_manager_puede_crear_producto_categoria_y_movimiento(client, auth_header
     h = auth_headers(manager_a)
     cat = client.post("/api/inventory/categories", json={"name": "Bebidas"}, headers=h)
     assert cat.status_code == 201
-    p = client.post("/api/products", json={"name": "Agua", "category_id": cat.json()["id"], "stock": 2}, headers=h)
+    p = client.post("/api/products", json={"name": "Agua", "code": "AG-1", "category_id": cat.json()["id"], "stock": 2}, headers=h)
     assert p.status_code == 201 and p.json()["category_id"] == cat.json()["id"]
     m = _mov(client, h, p.json()["id"], "in", 3)
     assert m.status_code == 201 and m.json()["new_stock"] == 5
@@ -218,7 +218,7 @@ def test_actualizar_producto_a_categoria_null_permitido(client, auth_headers, ad
 
 
 def test_categoria_inexistente_rechazada(client, auth_headers, admin_a):
-    r = client.post("/api/products", json={"name": "P", "category_id": 424242}, headers=auth_headers(admin_a))
+    r = client.post("/api/products", json={"name": "P", "code": "P-1", "category_id": 424242}, headers=auth_headers(admin_a))
     assert r.status_code in (400, 404)
 
 
@@ -338,7 +338,7 @@ def test_login_usuario_inactivo_no_obtiene_token(client, db, admin_a):
     admin_a.is_active = False
     db.commit()
     r = client.post("/api/auth/login", json={"username": "admin_a", "password": "pass1234"})
-    assert r.status_code in (400, 401, 403) and "access_token" not in r.json()
+    assert r.status_code == 403 and "access_token" not in r.json()
 
 
 def test_token_de_usuario_desactivado_deja_de_funcionar(client, auth_headers, db, admin_a):

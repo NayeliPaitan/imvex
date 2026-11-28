@@ -53,7 +53,7 @@ export default function AdminCompanies() {
   const [changePassword, setChangePassword]   = useState(false)
 
   const [saving, setSaving] = useState(false)
-  const { addToast, ToastContainer } = useToast()
+  const { addToast } = useToast()
 
   // ─── Load ──────────────────────────────────────────────────────────────────
   const loadCompanies = () =>
@@ -191,7 +191,6 @@ export default function AdminCompanies() {
 
   return (
     <Layout isAdmin>
-      <ToastContainer />
       <div className="page-header">
         <div>
           <div className="page-title">Empresas</div>

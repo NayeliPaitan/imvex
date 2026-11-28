@@ -8,11 +8,11 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 
 | ID | Historia | Puntos | Sprint (Tabla 11) | Sprint de ejecución | Estado |
 |---|---|---|---|---|---|
-| HU-001 | Inicio de sesión con token JWT | 5 | 1 | 1 | Pendiente |
-| HU-002 | Registro de usuarios y asignación de roles | 5 | 1 | 1 | Pendiente |
+| HU-001 | Inicio de sesión con token JWT | 5 | 1 | 1 | Hecho |
+| HU-002 | Registro de usuarios y asignación de roles | 5 | 1 | 1 | Hecho |
 | HU-003 | Recuperación de contraseña | 3 | 6 | 6 | Pendiente |
-| HU-004 | Registro y edición de productos | 5 | 1 | 1 | Pendiente |
-| HU-005 | Organización por categoría y línea | 3 | 1 | 1 | Pendiente |
+| HU-004 | Registro y edición de productos (proveedor: Sprint 3) | 5 | 1 | 1 | Hecho |
+| HU-005 | Organización por categoría y línea | 3 | 1 | 1 | Hecho |
 | HU-006 | Registro de proveedores y tiempo de entrega | 3 | 3 | 3 | Pendiente |
 | HU-007 | Importación del historial de ventas (Excel/CSV) | 8 | 2 | 2 | Pendiente |
 | HU-008 | Registro de entradas de mercadería | 5 | 2 | 2 | Pendiente |

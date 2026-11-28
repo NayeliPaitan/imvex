@@ -16,7 +16,7 @@ export default function Inventory() {
   const [showModal, setShowModal] = useState(false)
   const [form, setForm] = useState({ product_id: '', movement_type: 'in', quantity: '', reason: '' })
   const [saving, setSaving] = useState(false)
-  const { addToast, ToastContainer } = useToast()
+  const { addToast } = useToast()
 
   const load = () => {
     api.get('/api/inventory/movements').then(r => setMovements(r.data))
@@ -51,7 +51,6 @@ export default function Inventory() {
 
   return (
     <Layout theme="theme-company">
-      <ToastContainer />
       <div className="page-header">
         <div>
           <div className="page-title">Inventario</div>

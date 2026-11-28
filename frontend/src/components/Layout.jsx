@@ -2,12 +2,10 @@ import { useState, useRef, useEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
-  LayoutDashboard, Building2, Package, ShoppingCart, ShoppingBag,
-  Boxes, Tags, LogOut, X, Camera, KeyRound, Save, CreditCard,
-  LifeBuoy, Settings,Megaphone, ShieldCheck,
-  Link as LinkIcon, Upload,
-  MonitorPlay, Wallet, Users, Truck, BarChart3, UserCheck,
-  Sun, Moon, Monitor,
+  LayoutDashboard, Building2, Package, ShoppingCart,
+  Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
+  Link as LinkIcon, Upload, UserCog,
+  Sun, Moon,
 } from 'lucide-react'
 import api from '../api'
 import { useToast } from '../hooks/useToast'
@@ -19,50 +17,27 @@ const ROLE_LABELS = {
   inventory_manager: 'Encargado de inventario',
 }
 
+// Solo rutas que existen. Los módulos de la Tesis se agregan al menú cuando tengan página.
 const ADMIN_NAV = [
   { section: 'SaaS Core' },
   { to: '/admin',               label: 'Dashboard',             icon: LayoutDashboard, end: true },
-  { to: '/admin/companies',     label: 'Empresas / Clientes',   icon: Building2 }, 
-  { to: '/admin/subscriptions', label: 'Planes y Facturación',  icon: CreditCard }, // Planes basic, professional , enterprise
-
-  { section: 'Finanzas e Insights' },
-  { to: '/admin/metrics',       label: 'Métricas de Negocio',   icon: BarChart3 }, // MRR, Churn Rate, LTV, ARPU
-  { to: '/admin/coupons',       label: 'Cupones y Descuentos',  icon: Tags },      // Estrategias de marketing y captación
-
-  { section: 'Atención y Retención' },
-  { to: '/admin/support',       label: 'Soporte Técnico',       icon: LifeBuoy },  // Tickets activos y chat de ayuda
-  { to: '/admin/notifications', label: 'Anuncios Globales',     icon: Megaphone }, // Alertas de mantenimiento o actualizaciones
-
-  { section: 'Seguridad y DevOps' },
-  { to: '/admin/audit-logs',    label: 'Logs de Auditoría',     icon: ShieldCheck }, // Acciones críticas de tus clientes o staff
-  { to: '/admin/configuration', label: 'Variables de Sistema',  icon: Settings },    // Pasarelas de pago, integraciones, respaldos
-
+  { to: '/admin/companies',     label: 'Empresas / Clientes',   icon: Building2 },
 ]
 
 const COMPANY_NAV = [
   { section: 'Operaciones' },
   { to: '/company',            label: 'Dashboard',   icon: LayoutDashboard, end: true },
-  { to: '/company/pos',        label: 'Punto de Venta', icon: MonitorPlay }, // ¡Indispensable! Acceso rápido a la caja
 
   { section: 'Catálogo' },
   { to: '/company/products',   label: 'Productos',   icon: Package },
   { to: '/company/categories', label: 'Categorías',  icon: Tags },
-  
+
   { section: 'Movimientos' },
   { to: '/company/sales',       label: 'Ventas',      icon: ShoppingCart },
-  { to: '/company/purchases',   label: 'Compras',     icon: ShoppingBag },
-  { to: '/company/inventory',   label: 'Inventario',  icon: Boxes }, // Ajustes, mermas, transferencias
-  { to: '/company/cash-control',label: 'Control de Caja', icon: Wallet }, // Cierres de caja (X/Z), ingresos/egresos
-
-  { section: 'Contactos' },
-  { to: '/company/customers',  label: 'Clientes',    icon: Users }, // Crédito a clientes, historial de compras
-  { to: '/company/suppliers',  label: 'Proveedores', icon: Truck },  // Cuentas por pagar, datos de contacto
+  { to: '/company/inventory',   label: 'Inventario',  icon: Boxes },
 
   { section: 'Administración' },
-  { to: '/company/analytics',  label: 'Reportes',    icon: BarChart3 }, // Gráficas de utilidad, reportes fiscales
-  { to: '/company/team',       label: 'Empleados',   icon: UserCheck }, // Roles, permisos y cajeros asignados
-  { to: '/company/settings',   label: 'Configuración', icon: Settings }, // Datos fiscales, ticket, sucursales
-
+  { to: '/company/users',      label: 'Usuarios',    icon: UserCog },
 ]
 
 // Menú del Encargado de inventario: solo productos, categorías e inventario
@@ -101,7 +76,7 @@ function Avatar({ user, size = 34, onClick }) {
 
 // ─── Profile Modal ────────────────────────────────────────────────────────────
 function ProfileModal({ user, onClose, onSave }) {
-  const [form, setForm]           = useState({ full_name: user?.full_name || '', avatar_url: user?.avatar_url || '', password: '', confirm: '' })
+  const [form, setForm]           = useState({ full_name: user?.full_name || '', avatar_url: user?.avatar_url || '', current: '', password: '', confirm: '' })
   const [tab, setTab]             = useState('upload')   // upload | url
   const [preview, setPreview]     = useState(user?.avatar_url || null)
   const [previewErr, setPreviewErr] = useState(false)
@@ -126,33 +101,31 @@ function ProfileModal({ user, onClose, onSave }) {
       setPreviewErr(false)
       setForm(f => ({ ...f, avatar_url: dataUrl }))
       addToast('Foto actualizada', 'success')
-      // Update localStorage immediately
-      const stored = JSON.parse(localStorage.getItem('user') || '{}')
-      const updated = { ...stored, avatar_url: dataUrl, full_name: res.data.full_name }
-      localStorage.setItem('user', JSON.stringify(updated))
-      onSave(updated)
+      onSave({ avatar_url: dataUrl })
     } catch (err) {
       addToast(err.response?.data?.detail || 'Error al subir foto', 'error')
     } finally { setUploading(false) }
   }
 
   const save = async () => {
-    if (showPwd && form.password && form.password !== form.confirm) {
-      addToast('Las contraseñas no coinciden', 'error'); return
+    if (showPwd && form.password) {
+      if (!form.current) { addToast('Ingresa tu contraseña actual', 'error'); return }
+      if (form.password.length < 8 || form.password.length > 72) {
+        addToast('La nueva contraseña debe tener entre 8 y 72 caracteres', 'error'); return
+      }
+      if (form.password !== form.confirm) { addToast('Las contraseñas no coinciden', 'error'); return }
     }
     setSaving(true)
     try {
       const payload = { full_name: form.full_name, avatar_url: form.avatar_url || null }
-      if (showPwd && form.password) payload.password = form.password
+      if (showPwd && form.password) { payload.current_password = form.current; payload.new_password = form.password }
       const res = await api.put('/api/auth/profile', payload)
-      const stored = JSON.parse(localStorage.getItem('user') || '{}')
-      const updated = { ...stored, full_name: res.data.full_name, avatar_url: res.data.avatar_url }
-      localStorage.setItem('user', JSON.stringify(updated))
       addToast('Perfil guardado', 'success')
-      onSave(updated)
+      onSave({ full_name: res.data.full_name, avatar_url: res.data.avatar_url })
       onClose()
     } catch (err) {
-      addToast(err.response?.data?.detail || 'Error al guardar', 'error')
+      const detail = err.response?.data?.detail
+      addToast(typeof detail === 'string' ? detail : (detail?.[0]?.msg || 'Error al guardar'), 'error')
     } finally { setSaving(false) }
   }
 
@@ -235,16 +208,21 @@ function ProfileModal({ user, onClose, onSave }) {
           {/* Cambiar contraseña */}
           <div>
             <button className="btn btn-ghost btn-sm" style={{ gap:6, color: showPwd?'var(--warning)':'var(--text-secondary)' }}
-              onClick={() => { setShowPwd(!showPwd); setForm({...form, password:'', confirm:''}) }}>
+              onClick={() => { setShowPwd(!showPwd); setForm({...form, current:'', password:'', confirm:''}) }}>
               <KeyRound size={13}/>
               {showPwd ? 'Cancelar cambio de contraseña' : 'Cambiar contraseña'}
             </button>
             {showPwd && (
               <div style={{ display:'flex', flexDirection:'column', gap:10, marginTop:10 }}>
                 <div className="form-group">
+                  <label className="form-label">Contraseña actual</label>
+                  <input className="form-input" type="password" value={form.current}
+                    onChange={e => setForm({...form, current:e.target.value})} autoFocus />
+                </div>
+                <div className="form-group">
                   <label className="form-label">Nueva contraseña</label>
                   <input className="form-input" type="password" value={form.password}
-                    onChange={e => setForm({...form, password:e.target.value})} placeholder="mínimo 8 caracteres" autoFocus />
+                    onChange={e => setForm({...form, password:e.target.value})} placeholder="8 a 72 caracteres" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Confirmar</label>
@@ -271,16 +249,13 @@ function ProfileModal({ user, onClose, onSave }) {
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export default function Layout({ children, isAdmin = false, theme = '' }) {
-  const { user, logout } = useAuth()
+  const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
   const [showProfile, setShowProfile] = useState(false)
-  const [localUser, setLocalUser] = useState(user)
   // modo dark 
   const [themeMode, setThemeMode] = useState(
     localStorage.getItem('theme') || 'dark'
   )
-
-  const { ToastContainer } = useToast()
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode)
@@ -291,13 +266,12 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
   const navItems = isAdmin
     ? ADMIN_NAV
     : (user?.role === 'inventory_manager' ? INVENTORY_MANAGER_NAV : COMPANY_NAV)
-  const currentUser = localUser || user
+  const currentUser = user
 
   const handleLogout = () => { logout(); navigate('/login') }
 
   return (
     <div className={`app-layout ${theme}`}>
-      <ToastContainer />
       <nav className="sidebar">
         <div className="sidebar-logo">
           <span style={{ width:26, height:26, background:'var(--accent-dim)', border:'1px solid var(--accent)', borderRadius:6, display:'inline-flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:'var(--accent)', flexShrink:0 }}>S</span>
@@ -370,7 +344,7 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
         <ProfileModal
           user={currentUser}
           onClose={() => setShowProfile(false)}
-          onSave={(updated) => setLocalUser(updated)}
+          onSave={updateUser}
         />
       )}
     </div>

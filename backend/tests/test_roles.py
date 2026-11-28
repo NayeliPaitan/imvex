@@ -10,7 +10,7 @@ ADMIN_ONLY = {"admin_a"}
 MATRIX = [
     ("products_list",   "GET",    "/api/products",                None, ALL_COMPANY),
     ("products_get",    "GET",    "/api/products/{pid}",          None, ALL_COMPANY),
-    ("products_create", "POST",   "/api/products",                {"name": "Nuevo"}, ADMIN_MANAGER),
+    ("products_create", "POST",   "/api/products",                {"name": "Nuevo", "code": "NUE-1"}, ADMIN_MANAGER),
     ("products_update", "PUT",    "/api/products/{pid}",          {"name": "Editado"}, ADMIN_MANAGER),
     ("products_delete", "DELETE", "/api/products/{pid}",          None, ADMIN_MANAGER),
     ("cats_list",       "GET",    "/api/inventory/categories",    None, ALL_COMPANY),

@@ -9,6 +9,7 @@ import Products         from './pages/company/Products'
 import Categories       from './pages/company/Categories'
 import Sales            from './pages/company/Sales'
 import Inventory        from './pages/company/Inventory'
+import Users            from './pages/company/Users'
 import POS              from './pages/pos/POS'
 
 function homeFor(role) {
@@ -19,7 +20,8 @@ function homeFor(role) {
 }
 
 function RequireAuth({ children, allowedRoles }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return <Cargando />
   if (!user) return <Navigate to="/login" replace />
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     // Redirect to their home
@@ -28,14 +30,23 @@ function RequireAuth({ children, allowedRoles }) {
   return children
 }
 
+function Cargando() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+      Verificando sesión…
+    </div>
+  )
+}
+
 function HomeRedirect() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return <Cargando />
   if (!user) return <Navigate to="/login" replace />
   return <Navigate to={homeFor(user.role)} replace />
 }
 
 export default function App() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
 
   return (
     <BrowserRouter>
@@ -44,7 +55,7 @@ export default function App() {
 
         {/* Login — redirige si ya está autenticado */}
         <Route path="/login" element={
-          user ? <HomeRedirect /> : <Login />
+          loading ? <Cargando /> : (user ? <HomeRedirect /> : <Login />)
         } />
 
         {/* ── Superadmin ── */}
@@ -67,6 +78,9 @@ export default function App() {
         } />
         <Route path="/company/sales" element={
           <RequireAuth allowedRoles={['company_admin']}><Sales /></RequireAuth>
+        } />
+        <Route path="/company/users" element={
+          <RequireAuth allowedRoles={['company_admin']}><Users /></RequireAuth>
         } />
         <Route path="/company/inventory" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Inventory /></RequireAuth>
