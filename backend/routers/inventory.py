@@ -261,6 +261,99 @@ def create_movement(
     return out
 
 
+# ─── Kardex ───────────────────────────────────────────────────────────────────
+
+@router.get("/kardex/{product_id}", dependencies=[Depends(INVENTORY_ROLES)])
+def kardex(
+    product_id: int,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    db: Session = Depends(get_db),
+    company_id: int = Depends(get_company_id),
+):
+    """Kardex de un producto: saldo inicial, movimientos en orden cronológico y saldo final.
+    El rango de fechas son días de Lima (inclusive)."""
+    product = db.query(models.Product).filter(
+        models.Product.id == product_id, models.Product.company_id == company_id,
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    if date_from and date_to and date_to < date_from:
+        raise HTTPException(status_code=400, detail="La fecha final no puede ser anterior a la inicial")
+
+    M = models.InventoryMovement
+    base = db.query(M).filter(M.company_id == company_id, M.product_id == product.id)
+    q = base
+    if date_from:
+        q = q.filter(M.created_at >= lima_day_bounds(date_from)[0])
+    if date_to:
+        q = q.filter(M.created_at < lima_day_bounds(date_to)[1])
+    movements = q.order_by(M.created_at.asc(), M.id.asc()).all()
+
+    if movements:
+        opening = movements[0].previous_stock or 0
+    else:
+        prior = None
+        if date_from:
+            prior = base.filter(M.created_at < lima_day_bounds(date_from)[0]).order_by(
+                M.created_at.desc(), M.id.desc()).first()
+        if prior is not None:
+            opening = prior.new_stock or 0
+        else:
+            # sin movimientos previos: el saldo antes de la primera operación posterior
+            later = base.order_by(M.created_at.asc(), M.id.asc()).first()
+            opening = (later.previous_stock or 0) if later is not None else (product.stock or 0)
+
+    user_ids = {m.user_id for m in movements if m.user_id}
+    names = {}
+    if user_ids:
+        names = {uid: (full or uname) for uid, full, uname in
+                 db.query(models.User.id, models.User.full_name, models.User.username)
+                 .filter(models.User.id.in_(user_ids)).all()}
+
+    rows = []
+    total_in = total_out = 0
+    balance = opening
+    for m in movements:
+        prev = m.previous_stock or 0
+        new = m.new_stock if m.new_stock is not None else prev
+        if m.movement_type == "in":
+            entrada, salida = m.quantity, 0
+        elif m.movement_type == "out":
+            entrada, salida = 0, m.quantity
+        else:  # ajuste: la diferencia entre el saldo anterior y el que fija
+            entrada, salida = max(new - prev, 0), max(prev - new, 0)
+        total_in += entrada
+        total_out += salida
+        balance = new
+        document = f"Venta #{m.reference_id}" if m.reference_id and m.reason_code == "venta" else (
+            f"Ref. #{m.reference_id}" if m.reference_id else None)
+        rows.append({
+            "id": m.id,
+            "date": m.created_at.isoformat(),
+            "movement_type": m.movement_type,
+            "reason_code": m.reason_code,
+            "document": document,
+            "reference_id": m.reference_id,
+            "entrada": entrada,
+            "salida": salida,
+            "saldo": new,
+            "user_name": names.get(m.user_id),
+            "note": m.reason,
+        })
+    return {
+        "product": {"id": product.id, "code": product.code, "name": product.name, "unit": product.unit,
+                    "stock": product.stock, "is_active": product.is_active},
+        "date_from": date_from.isoformat() if date_from else None,
+        "date_to": date_to.isoformat() if date_to else None,
+        "saldo_inicial": opening,
+        "rows": rows,
+        "total_entradas": total_in,
+        "total_salidas": total_out,
+        "saldo_final": balance if movements else opening,
+    }
+
+
 # ─── Dashboard ────────────────────────────────────────────────────────────────
 
 @router.get("/dashboard", dependencies=[Depends(require_roles(R.company_admin))])

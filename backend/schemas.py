@@ -1,8 +1,22 @@
+import re
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, Literal
 from datetime import datetime
 from decimal import Decimal
 from models import UserRole
+
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _no_control(v):
+    """Rechaza caracteres de control ASCII (incluidos tabulación y saltos de línea) en textos."""
+    if isinstance(v, str) and _CTRL_RE.search(v):
+        raise ValueError("El texto contiene caracteres de control no permitidos")
+    return v
+
+
+def _mk_ctrl(*fields):
+    return field_validator(*fields, mode="before")(classmethod(lambda cls, v: _no_control(v)))
 
 MAX_QTY = 1_000_000          # cantidad máxima por línea / movimiento / stock
 MAX_MONEY = Decimal("9999999.99")  # precio o costo unitario máximo
@@ -31,6 +45,7 @@ def _check_password(value: str) -> str:
 
 
 class ProfileUpdate(BaseModel):
+    _ctrl = _mk_ctrl("full_name")
     full_name: Optional[str] = Field(default=None, max_length=200)
     avatar_url: Optional[str] = None
     current_password: Optional[str] = None
@@ -94,6 +109,7 @@ def _check_assignable_role(value):
 
 
 class CompanyUserCreate(BaseModel):
+    _ctrl = _mk_ctrl("username", "full_name")
     username: str = Field(min_length=3, max_length=100)
     email: str
     full_name: Optional[str] = Field(default=None, max_length=200)
@@ -125,6 +141,7 @@ class CompanyUserCreate(BaseModel):
 
 
 class CompanyUserUpdate(BaseModel):
+    _ctrl = _mk_ctrl("full_name")
     full_name: Optional[str] = Field(default=None, max_length=200)
     email: Optional[str] = None
     role: Optional[UserRole] = None
@@ -164,6 +181,7 @@ class UserOut(BaseModel):
 
 # ─── Category ─────────────────────────────────────────────────────────────────
 class CategoryCreate(BaseModel):
+    _ctrl = _mk_ctrl("name", "description", "line")
     name: str = Field(min_length=1, max_length=100)
     description: Optional[str] = None
     line: Optional[str] = Field(default=None, max_length=100)
@@ -182,6 +200,7 @@ class CategoryCreate(BaseModel):
         return (v.strip() or None) if v is not None else None
 
 class CategoryUpdate(BaseModel):
+    _ctrl = _mk_ctrl("name", "description", "line")
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     description: Optional[str] = None
     line: Optional[str] = Field(default=None, max_length=100)
@@ -220,6 +239,7 @@ def _clean_code(v: str) -> str:
 
 
 class ProductCreate(BaseModel):
+    _ctrl = _mk_ctrl("code", "name", "description", "unit")
     category_id: Optional[int] = None
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=200)
@@ -230,6 +250,7 @@ class ProductCreate(BaseModel):
     stock_minimum: int = Field(default=0, ge=0, le=MAX_QTY)
     unit: str = "unidad"
     manual_abc: Optional[Literal["A", "B", "C"]] = None
+    supplier_id: Optional[int] = None
 
     @field_validator("code")
     @classmethod
@@ -237,6 +258,7 @@ class ProductCreate(BaseModel):
         return _clean_code(v)
 
 class ProductUpdate(BaseModel):
+    _ctrl = _mk_ctrl("code", "name", "description", "unit")
     category_id: Optional[int] = None
     code: Optional[str] = Field(default=None, max_length=50)
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
@@ -246,6 +268,7 @@ class ProductUpdate(BaseModel):
     stock_minimum: Optional[int] = Field(default=None, ge=0, le=MAX_QTY)
     unit: Optional[str] = None
     manual_abc: Optional[Literal["A", "B", "C"]] = None
+    supplier_id: Optional[int] = None
     is_active: Optional[bool] = None
 
     @model_validator(mode="before")
@@ -276,6 +299,110 @@ class ProductOut(BaseModel):
     manual_abc: Optional[str] = None
     is_active: bool
     category: Optional[CategoryOut] = None
+    supplier_id: Optional[int] = None
+    supplier_name: Optional[str] = None
+    supplier_lead_time_days: Optional[int] = None
+    abc_category: Optional[str] = None
+    model_config = {"from_attributes": True}
+
+# ─── Supplier ─────────────────────────────────────────────────────────────────
+def _opt_text(v):
+    if v is None:
+        return None
+    v = v.strip()
+    return v or None
+
+
+def _check_ruc(v):
+    v = _opt_text(v)
+    if v is not None and not (len(v) == 11 and v.isdigit()):
+        raise ValueError("El RUC debe tener 11 dígitos")
+    return v
+
+
+class SupplierCreate(BaseModel):
+    _ctrl = _mk_ctrl("name", "ruc", "contact_name", "phone", "email")
+    name: str = Field(min_length=1, max_length=200)
+    ruc: Optional[str] = None
+    contact_name: Optional[str] = Field(default=None, max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    email: Optional[str] = None
+    lead_time_days: int = Field(ge=1, le=365)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("La razón social es obligatoria")
+        return v
+
+    @field_validator("ruc")
+    @classmethod
+    def _ruc(cls, v):
+        return _check_ruc(v)
+
+    @field_validator("contact_name", "phone")
+    @classmethod
+    def _text(cls, v):
+        return _opt_text(v)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        v = _opt_text(v)
+        return v if v is None else _check_email(v)
+
+
+class SupplierUpdate(BaseModel):
+    _ctrl = _mk_ctrl("name", "ruc", "contact_name", "phone", "email")
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    ruc: Optional[str] = None
+    contact_name: Optional[str] = Field(default=None, max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    email: Optional[str] = None
+    lead_time_days: Optional[int] = Field(default=None, ge=1, le=365)
+    is_active: Optional[bool] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("La razón social es obligatoria")
+        return v
+
+    @field_validator("ruc")
+    @classmethod
+    def _ruc(cls, v):
+        return _check_ruc(v)
+
+    @field_validator("contact_name", "phone")
+    @classmethod
+    def _text(cls, v):
+        return _opt_text(v)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v):
+        v = _opt_text(v)
+        return v if v is None else _check_email(v)
+
+
+class SupplierOut(BaseModel):
+    id: int
+    company_id: int
+    name: str
+    ruc: Optional[str] = None
+    contact_name: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    lead_time_days: int
+    is_active: bool
+    active_products: int = 0
+    created_at: datetime
     model_config = {"from_attributes": True}
 
 # ─── Sale ─────────────────────────────────────────────────────────────────────

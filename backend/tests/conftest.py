@@ -29,6 +29,7 @@ assert TEST_DB_NAME == "imvex_test", (
 # La app crea su engine al importarse: debe apuntar a la base de pruebas.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ.setdefault("APP_TIMEZONE", "America/Lima")
+os.environ["ENABLE_SCHEDULER"] = "false"  # las pruebas nunca inician el planificador
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Package, PlusCircle, Pencil, Trash2, X, Search, AlertTriangle } from 'lucide-react'
+import { Package, PlusCircle, Pencil, Trash2, X, Search, AlertTriangle, BookOpen, RotateCcw } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/Layout'
 import api from '../../api'
 import { useToast } from '../../hooks/useToast'
+import { useAuth } from '../../contexts/AuthContext'
 
-const EMPTY = { category_id: '', code: '', manual_abc: '', name: '', description: '', unit_cost: '', sale_price: '', stock: '', stock_minimum: '', unit: 'unidad' }
+const EMPTY = { category_id: '', code: '', manual_abc: '', supplier_id: '', name: '', description: '', unit_cost: '', sale_price: '', stock: '', stock_minimum: '', unit: 'unidad' }
+
+const ABC_BADGE = { A: 'badge-success', B: 'badge-warning', C: 'badge-danger' }
 
 export default function Products() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const isAdmin = user?.role === 'company_admin'
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
+  const [suppliers, setSuppliers] = useState([])
+  const [showInactive, setShowInactive] = useState(false)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [catFilter, setCatFilter] = useState('')
@@ -31,6 +40,7 @@ export default function Products() {
   )
 
   const loadCategories = () => api.get('/api/inventory/categories').then(r => setCategories(r.data))
+  const loadSuppliers = () => api.get('/api/suppliers').then(r => setSuppliers(r.data)).catch(() => {})
 
   const load = () => {
     api.get('/api/products', {
@@ -38,20 +48,21 @@ export default function Products() {
         search: debouncedSearch || undefined,
         category_id: catFilter || undefined,
         line: lineFilter || undefined,
+        include_inactive: showInactive || undefined,
       },
     })
       .then(r => setProducts(r.data))
       .catch(err => addToast(err.response?.data?.detail || 'Error al cargar productos', 'error'))
   }
 
-  useEffect(() => { loadCategories() }, [])
-  useEffect(() => { load() }, [debouncedSearch, catFilter, lineFilter])
+  useEffect(() => { loadCategories(); loadSuppliers() }, [])
+  useEffect(() => { load() }, [debouncedSearch, catFilter, lineFilter, showInactive])
 
   const openCreate = () => { setEditing(null); setForm(EMPTY); setShowModal(true) }
   const openEdit = (p) => {
     setEditing(p)
     setForm({
-      category_id: p.category_id || '', code: p.code || '', manual_abc: p.manual_abc || '', name: p.name,
+      category_id: p.category_id || '', code: p.code || '', manual_abc: p.manual_abc || '', supplier_id: p.supplier_id || '', name: p.name,
       description: p.description || '', unit_cost: p.unit_cost, sale_price: p.sale_price,
       stock: p.stock, stock_minimum: p.stock_minimum, unit: p.unit,
     })
@@ -66,6 +77,7 @@ export default function Products() {
         code: form.code.trim(),
         category_id: form.category_id || null,
         manual_abc: form.manual_abc || null,
+        supplier_id: form.supplier_id ? parseInt(form.supplier_id, 10) : null,
         unit_cost: parseFloat(form.unit_cost) || 0,
         sale_price: parseFloat(form.sale_price) || 0,
         stock: parseInt(form.stock) || 0,
@@ -97,6 +109,19 @@ export default function Products() {
       addToast(err.response?.data?.detail || 'No se pudo eliminar el producto', 'error')
     }
   }
+
+  const reactivate = async (p) => {
+    try {
+      await api.post(`/api/products/${p.id}/reactivate`)
+      addToast('Producto reactivado', 'success')
+      load()
+    } catch (err) {
+      addToast(err.response?.data?.detail || 'No se pudo reactivar el producto', 'error')
+    }
+  }
+
+  // Proveedores asignables: los activos, más el que ya tiene el producto que se edita
+  const supplierOptions = suppliers.filter(s => s.is_active || (editing && s.id === editing.supplier_id))
 
   const margin = (p) => {
     if (!p.unit_cost || !p.sale_price) return null
@@ -131,6 +156,12 @@ export default function Products() {
           <option value="">Todas las líneas</option>
           {lines.map(l => <option key={l} value={l}>{l}</option>)}
         </select>
+        {isAdmin && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
+            Ver eliminados
+          </label>
+        )}
       </div>
 
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -144,6 +175,8 @@ export default function Products() {
                   <th>Código</th>
                   <th>Producto</th>
                   <th>Categoría</th>
+                  <th>Proveedor</th>
+                  <th style={{ textAlign: 'center' }}>ABC</th>
                   <th style={{ textAlign: 'right' }}>Costo</th>
                   <th style={{ textAlign: 'right' }}>Precio</th>
                   <th style={{ textAlign: 'right' }}>Margen</th>
@@ -156,15 +189,26 @@ export default function Products() {
                   const lowStock = p.stock <= p.stock_minimum
                   const m = margin(p)
                   return (
-                    <tr key={p.id}>
+                    <tr key={p.id} style={p.is_active ? undefined : { opacity: 0.55 }}>
                       <td><span className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.code || '—'}</span></td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{p.name}</div>
                         {p.description && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.description}</div>}
+                        {!p.is_active && <span className="badge badge-danger" style={{ marginTop: 3 }}>Eliminado</span>}
                       </td>
                       <td>
                         {p.category ? <span className="badge badge-info">{p.category.name}</span> : <span style={{ color: 'var(--text-muted)' }}>—</span>}
                         {p.category?.line && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{p.category.line}</div>}
+                      </td>
+                      <td>
+                        {p.supplier_name
+                          ? <><div style={{ fontSize: 13 }}>{p.supplier_name}</div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Entrega: {p.supplier_lead_time_days} día(s)</div></>
+                          : <span style={{ color: 'var(--text-muted)' }}>—</span>}
+                      </td>
+                      <td style={{ textAlign: 'center' }}>
+                        {p.abc_category
+                          ? <span className={`badge ${ABC_BADGE[p.abc_category]}`} title="Última clasificación ABC automática">{p.abc_category}</span>
+                          : <span style={{ color: 'var(--text-muted)' }} title="Sin clasificación automática todavía">—</span>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <span className="mono" style={{ fontSize: 12 }}>S/ {Number(p.unit_cost).toFixed(2)}</span>
@@ -188,8 +232,15 @@ export default function Products() {
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => openEdit(p)}><Pencil size={12} /></button>
-                          <button className="btn btn-ghost btn-icon btn-sm" style={{ color: 'var(--danger)' }} onClick={() => del(p)}><Trash2 size={12} /></button>
+                          <button className="btn btn-ghost btn-icon btn-sm" title="Ver kardex" onClick={() => navigate(`/company/kardex?product=${p.id}`)}><BookOpen size={12} /></button>
+                          {p.is_active ? (
+                            <>
+                              <button className="btn btn-ghost btn-icon btn-sm" title="Editar" onClick={() => openEdit(p)}><Pencil size={12} /></button>
+                              <button className="btn btn-ghost btn-icon btn-sm" title="Eliminar" style={{ color: 'var(--danger)' }} onClick={() => del(p)}><Trash2 size={12} /></button>
+                            </>
+                          ) : (
+                            <button className="btn btn-ghost btn-sm" onClick={() => reactivate(p)}><RotateCcw size={12} /> Reactivar</button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -225,6 +276,13 @@ export default function Products() {
               <div className="form-group">
                 <label className="form-label">Nombre *</label>
                 <input className="form-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nombre del producto" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Proveedor</label>
+                <select className="form-input" value={form.supplier_id} onChange={e => setForm({ ...form, supplier_id: e.target.value })}>
+                  <option value="">Sin proveedor</option>
+                  {supplierOptions.map(s => <option key={s.id} value={s.id}>{s.name} ({s.lead_time_days} día(s))</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label className="form-label">Clasificación manual (A/B/C)</label>

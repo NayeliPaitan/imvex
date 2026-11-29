@@ -13,14 +13,14 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 | HU-003 | Recuperación de contraseña | 3 | 6 | 6 | Pendiente |
 | HU-004 | Registro y edición de productos (proveedor: Sprint 3) | 5 | 1 | 1 | Hecho |
 | HU-005 | Organización por categoría y línea | 3 | 1 | 1 | Hecho |
-| HU-006 | Registro de proveedores y tiempo de entrega | 3 | 3 | 3 | Pendiente |
+| HU-006 | Registro de proveedores y tiempo de entrega | 3 | 3 | 3 | Hecho |
 | HU-007 | Importación del historial de ventas (Excel/CSV) | 8 | 2 | 2 | Hecho |
 | HU-008 | Registro de entradas de mercadería | 5 | 2 | 2 | Hecho |
 | HU-009 | Registro de salidas por venta | 5 | 2 | 2 | Hecho |
-| HU-010 | Consulta del kardex por producto | 5 | 3 | 3 | Pendiente |
-| HU-011 | Clasificación automática ABC | 8 | 3 | 3 | Pendiente |
-| HU-012 | Recálculo periódico de la clasificación ABC | 5 | 3 | 3 | Pendiente |
-| HU-013 | Reporte exportable de clasificación ABC | 5 | 3 | 3 | Pendiente |
+| HU-010 | Consulta del kardex por producto | 5 | 3 | 3 | Hecho |
+| HU-011 | Clasificación automática ABC | 8 | 3 | 3 | Hecho |
+| HU-012 | Recálculo periódico de la clasificación ABC | 5 | 3 | 3 | Hecho |
+| HU-013 | Reporte exportable de clasificación ABC | 5 | 3 | 3 | Hecho |
 | HU-014 | Configuración de nivel de servicio y lead time | 5 | 4 | 4 | Pendiente |
 | HU-015 | Cálculo del stock de seguridad | 8 | 4 | 4 | Pendiente |
 | HU-016 | Cálculo del punto de reorden | 8 | 4 | 4 | Pendiente |

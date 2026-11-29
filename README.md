@@ -48,6 +48,14 @@ Accede a:
   docker compose exec backend pytest -q
   ```
 - Variables de entorno de referencia: `.env.example`.
+- `ENABLE_SCHEDULER=true` (en `docker-compose.yml`) activa el recálculo mensual de la clasificación ABC
+  (día 1 a las 02:00, hora de Lima). Las pruebas lo fuerzan a `false`.
+- Datos de demostración (solo a mano, nunca automático): crea un lote importado de ventas de prueba
+  (`DATOS_DE_PRUEBA_demo.csv`, 12 meses para los 4 productos demo de la empresa de `demo_admin`). Se puede
+  revertir desde «Importar historial»:
+  ```bash
+  docker compose exec -T backend python scripts/seed_demo_sales.py
+  ```
 - Roles de empresa: `company_admin`, `inventory_manager` (Encargado de inventario) y `company_user` (cajero/POS).
 
 ---
@@ -148,6 +156,16 @@ GET    /api/products          → Listar (filtros: search, category_id, low_stoc
 POST   /api/products          → Crear producto
 PUT    /api/products/{id}     → Actualizar producto
 DELETE /api/products/{id}     → Desactivar producto
+POST   /api/products/{id}/reactivate → Reactivar producto (GET /api/products?include_inactive=true: solo administradora)
+```
+
+### Proveedores, kardex y clasificación ABC
+```
+GET/POST/PUT/DELETE /api/suppliers          → Proveedores (lectura: administradora y encargado; escritura: administradora)
+GET    /api/inventory/kardex/{product_id}   → Kardex (date_from, date_to en días de Lima)
+POST   /api/abc/run                         → Ejecutar la clasificación ABC (administradora)
+GET    /api/abc/latest | /runs | /runs/{id} → Última ejecución, historial y detalle
+GET    /api/abc/runs/{id}/export?format=xlsx|pdf → Reporte exportable
 ```
 
 ### Ventas

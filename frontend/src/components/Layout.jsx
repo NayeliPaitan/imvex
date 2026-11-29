@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Building2, Package, ShoppingCart,
   Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
   Link as LinkIcon, Upload, UserCog, FileUp,
-  Sun, Moon,
+  Sun, Moon, Truck, BookOpen, BarChart3,
 } from 'lucide-react'
 import api from '../api'
 import { useToast } from '../hooks/useToast'
@@ -31,22 +31,29 @@ const COMPANY_NAV = [
   { section: 'Catálogo' },
   { to: '/company/products',   label: 'Productos',   icon: Package },
   { to: '/company/categories', label: 'Categorías',  icon: Tags },
+  { to: '/company/suppliers',  label: 'Proveedores', icon: Truck },
 
   { section: 'Movimientos' },
   { to: '/company/sales',       label: 'Ventas',      icon: ShoppingCart },
   { to: '/company/inventory',   label: 'Inventario',  icon: Boxes },
+  { to: '/company/kardex',      label: 'Kardex',      icon: BookOpen },
   { to: '/company/import',      label: 'Importar historial', icon: FileUp },
+
+  { section: 'Análisis' },
+  { to: '/company/abc',         label: 'Clasificación ABC', icon: BarChart3 },
 
   { section: 'Administración' },
   { to: '/company/users',      label: 'Usuarios',    icon: UserCog },
 ]
 
-// Menú del Encargado de inventario: solo productos, categorías e inventario
+// Menú del Encargado de inventario: productos, categorías, proveedores (lectura), inventario y kardex
 const INVENTORY_MANAGER_NAV = [
   { section: 'Inventario' },
   { to: '/company/inventory',  label: 'Inventario',  icon: Boxes },
   { to: '/company/products',   label: 'Productos',   icon: Package },
   { to: '/company/categories', label: 'Categorías',  icon: Tags },
+  { to: '/company/suppliers',  label: 'Proveedores', icon: Truck },
+  { to: '/company/kardex',     label: 'Kardex',      icon: BookOpen },
 ]
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────

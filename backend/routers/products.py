@@ -7,6 +7,7 @@ from typing import List, Optional
 from database import get_db
 import models, schemas
 from auth import require_roles, get_company_id, get_current_user
+from services.abc_runner import latest_categories
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 
@@ -26,6 +27,27 @@ def _validate_category(db: Session, category_id: Optional[int], company_id: int)
     ).first()
     if not exists:
         raise HTTPException(status_code=400, detail="La categoría no existe en tu empresa")
+
+
+def _validate_supplier(db: Session, supplier_id: Optional[int], company_id: int):
+    """El proveedor debe pertenecer a la empresa del usuario y estar activo."""
+    if supplier_id is None:
+        return
+    exists = db.query(models.Supplier.id).filter(
+        models.Supplier.id == supplier_id,
+        models.Supplier.company_id == company_id,
+        models.Supplier.is_active == True,  # noqa: E712
+    ).first()
+    if not exists:
+        raise HTTPException(status_code=400, detail="El proveedor no existe en tu empresa o está inactivo")
+
+
+def _with_abc(db: Session, products, company_id: int):
+    """Adjunta abc_category (de la última ejecución ABC, o None) a cada producto."""
+    cats = latest_categories(db, company_id)
+    for p in products:
+        p.abc_category = cats.get(p.id)
+    return products
 
 
 def _check_code_unique(db: Session, company_id: int, code: str, exclude_id: Optional[int] = None):
@@ -54,13 +76,18 @@ def list_products(
     line: Optional[str] = None,
     search: Optional[str] = None,
     low_stock: Optional[bool] = None,
+    include_inactive: bool = False,
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
+    current_user: models.User = Depends(get_current_user),
 ):
-    q = db.query(models.Product).options(joinedload(models.Product.category)).filter(
-        models.Product.company_id == company_id,
-        models.Product.is_active == True,
-    )
+    if include_inactive and current_user.role != R.company_admin:
+        raise HTTPException(status_code=403, detail="Solo la administradora puede ver los productos eliminados")
+    q = db.query(models.Product).options(
+        joinedload(models.Product.category), joinedload(models.Product.supplier),
+    ).filter(models.Product.company_id == company_id)
+    if not include_inactive:
+        q = q.filter(models.Product.is_active == True)
     if category_id:
         q = q.filter(models.Product.category_id == category_id)
     if line and line.strip():
@@ -75,7 +102,7 @@ def list_products(
         ))
     if low_stock:
         q = q.filter(models.Product.stock <= models.Product.stock_minimum)
-    return q.order_by(models.Product.name).all()
+    return _with_abc(db, q.order_by(models.Product.name).all(), company_id)
 
 
 @router.post("", response_model=schemas.ProductOut, status_code=201,
@@ -87,6 +114,7 @@ def create_product(
     current_user: models.User = Depends(get_current_user),
 ):
     _validate_category(db, payload.category_id, company_id)
+    _validate_supplier(db, payload.supplier_id, company_id)
     _check_code_unique(db, company_id, payload.code)
     product = models.Product(company_id=company_id, **payload.model_dump())
     db.add(product)
@@ -110,7 +138,7 @@ def create_product(
         db.rollback()
         raise HTTPException(status_code=409, detail=f"Ya existe un producto con el código «{payload.code}» en tu empresa")
     db.refresh(product)
-    return product
+    return _with_abc(db, [product], company_id)[0]
 
 
 @router.get("/{product_id}", response_model=schemas.ProductOut,
@@ -120,14 +148,16 @@ def get_product(
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
 ):
-    product = db.query(models.Product).options(joinedload(models.Product.category)).filter(
+    product = db.query(models.Product).options(
+        joinedload(models.Product.category), joinedload(models.Product.supplier),
+    ).filter(
         models.Product.id == product_id,
         models.Product.company_id == company_id,
         models.Product.is_active == True,
     ).first()
     if not product:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
-    return product
+    return _with_abc(db, [product], company_id)[0]
 
 
 @router.put("/{product_id}", response_model=schemas.ProductOut,
@@ -151,6 +181,8 @@ def update_product(
             data.pop(key)
     if data.get("category_id") is not None:
         _validate_category(db, data["category_id"], company_id)
+    if data.get("supplier_id") is not None:
+        _validate_supplier(db, data["supplier_id"], company_id)
     if "code" in data:
         _check_code_unique(db, company_id, data["code"], exclude_id=product.id)
     for key, value in data.items():
@@ -161,7 +193,28 @@ def update_product(
         db.rollback()
         raise HTTPException(status_code=409, detail="Ya existe un producto con ese código en tu empresa")
     db.refresh(product)
-    return product
+    return _with_abc(db, [product], company_id)[0]
+
+
+@router.post("/{product_id}/reactivate", response_model=schemas.ProductOut,
+             dependencies=[Depends(require_roles(*WRITE_ROLES))])
+def reactivate_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    company_id: int = Depends(get_company_id),
+):
+    product = db.query(models.Product).filter(
+        models.Product.id == product_id,
+        models.Product.company_id == company_id,
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    if product.is_active:
+        raise HTTPException(status_code=409, detail="El producto ya está activo")
+    product.is_active = True
+    db.commit()
+    db.refresh(product)
+    return _with_abc(db, [product], company_id)[0]
 
 
 @router.delete("/{product_id}", status_code=204,

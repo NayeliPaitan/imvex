@@ -11,6 +11,9 @@ import Sales            from './pages/company/Sales'
 import Inventory        from './pages/company/Inventory'
 import Users            from './pages/company/Users'
 import Import           from './pages/company/Import'
+import Suppliers        from './pages/company/Suppliers'
+import Kardex           from './pages/company/Kardex'
+import AbcReport        from './pages/company/AbcReport'
 import POS              from './pages/pos/POS'
 
 function homeFor(role) {
@@ -85,6 +88,15 @@ export default function App() {
         } />
         <Route path="/company/import" element={
           <RequireAuth allowedRoles={['company_admin']}><Import /></RequireAuth>
+        } />
+        <Route path="/company/suppliers" element={
+          <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Suppliers /></RequireAuth>
+        } />
+        <Route path="/company/kardex" element={
+          <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Kardex /></RequireAuth>
+        } />
+        <Route path="/company/abc" element={
+          <RequireAuth allowedRoles={['company_admin']}><AbcReport /></RequireAuth>
         } />
         <Route path="/company/inventory" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Inventory /></RequireAuth>

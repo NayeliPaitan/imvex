@@ -1,11 +1,24 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, companies, products, sales, inventory, users, imports
+from routers import auth, companies, products, sales, inventory, users, imports, suppliers, abc
+from services import scheduler
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Recálculo mensual de la clasificación ABC (HU-012); desactivado en pruebas (ENABLE_SCHEDULER=false).
+    if scheduler.scheduler_enabled():
+        scheduler.start_scheduler()
+    yield
+    scheduler.stop_scheduler()
 
 app = FastAPI(
     title="Sistema de Inventario y Ventas",
     description="API para la gestión de inventario y ventas con soporte multi-empresa",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -23,6 +36,8 @@ app.include_router(sales.router)
 app.include_router(inventory.router)
 app.include_router(users.router)
 app.include_router(imports.router)
+app.include_router(suppliers.router)
+app.include_router(abc.router)
 
 
 @app.get("/")

@@ -8,10 +8,10 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 |---|---|---|---|
 | usuarios | `users` | Existente | `rol` se implementa con el enum `user_role`, que se describe más abajo. `estado` corresponde a `is_active`. `correo` corresponde a `email`; además existe `username`. |
 | categorias | `categories` | Existente; se agregó `line` (línea) | Sprint 1 (HU-005), migración 0003 |
-| proveedores | `suppliers` | Nueva | Sprint 3 (HU-006). `tiempo_entrega_dias` corresponde a `lead_time_days`. |
+| proveedores | `suppliers` | Nueva (migración 0005) | Sprint 3 (HU-006). `tiempo_entrega_dias` corresponde a `lead_time_days`. |
 | productos | `products` | Existente; se agregó `manual_abc` (Sprint 1, migración 0003); `supplier_id` en el Sprint 3 | `codigo` corresponde a `code`; `descripcion` a `name` y `description`; `costo_unitario` a `unit_cost`; `precio_venta` a `sale_price`; `stock_actual` a `stock`. |
 | movimientos_inventario | `inventory_movements` | Existente | `tipo_movimiento` corresponde a `movement_type`, con los valores `in`, `out` y `adjustment`. Cada salida por venta se registra con `reference_id` igual al id de la venta. |
-| clasificacion_abc | `abc_classifications` | Nueva | Sprint 3 (HU-011 a HU-013) |
+| clasificacion_abc | `abc_classifications` (detalle) y `abc_runs` (ejecuciones) | Nueva (migración 0005) | Sprint 3 (HU-011 a HU-013). `categoria_abc` corresponde a `category`; `porcentaje_acumulado` a `cumulative_percentage`; `fecha_calculo` a `abc_runs.executed_at`. |
 | parametros_inventario | `inventory_parameters` | Nueva | Sprint 4 (HU-014 a HU-016) |
 | capital_inmovilizado | `dead_stock_records` | Nueva | Sprint 5 (HU-018 y HU-019) |
 | alertas | `alerts` | Nueva | Sprint 5 (HU-017). `tipo_alerta` toma los valores `reorder` o `dead_stock`. `estado` es `is_read`. |
@@ -36,7 +36,7 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 
 | Tesis | Implementación |
 |---|---|
-| Tabla 35, ClasificarABC | `backend/services/abc.py` (Sprint 3) |
+| Tabla 35, ClasificarABC | `backend/services/abc.py` (`classify_abc`) y `abc_runner.py` (Sprint 3, implementado) |
 | Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (Sprint 4) |
 | Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (Sprint 5) |
 

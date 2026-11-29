@@ -102,14 +102,15 @@ def preview(
     }
 
 
-@router.post("", status_code=201)
-def confirm_import(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    company_id: int = Depends(get_company_id),
-    current_user: models.User = Depends(get_current_user),
-):
-    content, res = _parse(db, company_id, file)
+def import_sales_file(db: Session, company_id: int, user_id: int, filename: str, content: bytes) -> dict:
+    """Crea un lote importado a partir del contenido del archivo (mecanismo común del endpoint y del script de demo)."""
+    try:
+        records = si.read_rows(filename, content)
+    except si.ImportFileError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail)
+    products = db.query(models.Product).filter(models.Product.company_id == company_id).all()
+    by_code = {p.code.lower(): p for p in products if p.code}
+    res = si.validate_rows(records, by_code)
     file_hash = hashlib.sha256(content).hexdigest()
     if db.query(models.SalesImport.id).filter(
         models.SalesImport.company_id == company_id,
@@ -121,8 +122,8 @@ def confirm_import(
         raise HTTPException(status_code=400, detail="El archivo no tiene filas válidas para importar")
 
     batch = models.SalesImport(
-        company_id=company_id, user_id=current_user.id,
-        filename=(file.filename or "archivo")[:255], file_hash=file_hash,
+        company_id=company_id, user_id=user_id,
+        filename=(filename or "archivo")[:255], file_hash=file_hash,
         rows_total=res.rows_total, rows_imported=len(res.valid), rows_rejected=len(res.rejected),
         status="completed",
     )
@@ -139,7 +140,7 @@ def confirm_import(
         if rows[0].document:
             note += f" - Documento {rows[0].document}"
         sale = models.Sale(
-            company_id=company_id, user_id=current_user.id, sale_date=sale_date,
+            company_id=company_id, user_id=user_id, sale_date=sale_date,
             total_amount=sum((i[3] for i in items), Decimal("0")), discount=Decimal("0"),
             payment_method="efectivo", notes=note, status="completed",
             source="import", import_id=batch.id,
@@ -154,6 +155,17 @@ def confirm_import(
     out = _batch_out(batch, sales_count=len(groups))
     out["rejected"] = res.rejected
     return out
+
+
+@router.post("", status_code=201)
+def confirm_import(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    company_id: int = Depends(get_company_id),
+    current_user: models.User = Depends(get_current_user),
+):
+    content = _read_upload(file)
+    return import_sales_file(db, company_id, current_user.id, file.filename, content)
 
 
 @router.get("")

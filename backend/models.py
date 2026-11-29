@@ -1,4 +1,4 @@
-from sqlalchemy import CHAR, CheckConstraint, UniqueConstraint, Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Enum as SAEnum
+from sqlalchemy import CHAR, CheckConstraint, Index, UniqueConstraint, Column, Integer, String, Boolean, Numeric, Text, ForeignKey, DateTime, Date, Enum as SAEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -74,13 +74,23 @@ class Product(Base):
     stock_minimum = Column(Integer, default=0)
     unit          = Column(String(30), default="unidad")
     manual_abc    = Column(CHAR(1), nullable=True)
+    supplier_id   = Column(Integer, ForeignKey("suppliers.id"), nullable=True)
     is_active     = Column(Boolean, default=True)
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
     updated_at    = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     company    = relationship("Company", back_populates="products")
     category   = relationship("Category", back_populates="products")
+    supplier   = relationship("Supplier", back_populates="products")
     sale_items = relationship("SaleItem", back_populates="product")
     movements  = relationship("InventoryMovement", back_populates="product")
+    @property
+    def supplier_name(self):
+        return self.supplier.name if self.supplier else None
+
+    @property
+    def supplier_lead_time_days(self):
+        return self.supplier.lead_time_days if self.supplier else None
+
     __table_args__ = (
         UniqueConstraint("company_id", "code", name="products_company_id_code_key"),
         CheckConstraint("manual_abc IN ('A', 'B', 'C')", name="ck_products_manual_abc"),
@@ -149,3 +159,66 @@ class InventoryMovement(Base):
     reference_id   = Column(Integer)
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     product = relationship("Product", back_populates="movements")
+
+
+class Supplier(Base):
+    __tablename__ = "suppliers"
+    id            = Column(Integer, primary_key=True)
+    company_id    = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    name          = Column(String(200), nullable=False)
+    ruc           = Column(String(11), nullable=True)
+    contact_name  = Column(String(150), nullable=True)
+    phone         = Column(String(30), nullable=True)
+    email         = Column(String(150), nullable=True)
+    lead_time_days = Column(Integer, nullable=False)
+    is_active     = Column(Boolean, nullable=False, default=True, server_default="true")
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    products = relationship("Product", back_populates="supplier")
+    __table_args__ = (
+        CheckConstraint("lead_time_days BETWEEN 1 AND 365", name="ck_suppliers_lead_time"),
+        Index("uq_suppliers_company_lower_name", "company_id", func.lower(name), unique=True),
+    )
+
+
+class CompanySettings(Base):
+    __tablename__ = "company_settings"
+    company_id         = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    abc_window_days    = Column(Integer, nullable=False, default=365, server_default="365")
+    service_level      = Column(Numeric(4, 3), nullable=False, default=0.95, server_default="0.95")
+    demand_window_days = Column(Integer, nullable=False, default=180, server_default="180")
+    min_history_days   = Column(Integer, nullable=False, default=30, server_default="30")
+    dead_stock_days    = Column(Integer, nullable=False, default=90, server_default="90")
+
+
+class AbcRun(Base):
+    __tablename__ = "abc_runs"
+    id                      = Column(Integer, primary_key=True)
+    company_id              = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id                 = Column(Integer, ForeignKey("users.id"), nullable=True)
+    trigger                 = Column(String(20), nullable=False)
+    executed_at             = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    date_from               = Column(Date, nullable=False)
+    date_to                 = Column(Date, nullable=False)
+    products_count          = Column(Integer, nullable=False, default=0)
+    total_consumption_value = Column(Numeric(16, 2), nullable=False, default=0)
+    user  = relationship("User")
+    items = relationship("AbcClassification", back_populates="run", cascade="all, delete-orphan")
+    __table_args__ = (CheckConstraint("trigger IN ('manual', 'scheduled')", name="ck_abc_runs_trigger"),)
+
+
+class AbcClassification(Base):
+    __tablename__ = "abc_classifications"
+    id                    = Column(Integer, primary_key=True)
+    run_id                = Column(Integer, ForeignKey("abc_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id            = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id            = Column(Integer, ForeignKey("products.id"), nullable=False)
+    units_sold            = Column(Integer, nullable=False, default=0)
+    unit_cost             = Column(Numeric(12, 2), nullable=False, default=0)
+    consumption_value     = Column(Numeric(16, 2), nullable=False, default=0)
+    percentage            = Column(Numeric(8, 4), nullable=False, default=0)
+    cumulative_percentage = Column(Numeric(8, 4), nullable=False, default=0)
+    category              = Column(CHAR(1), nullable=False)
+    no_history            = Column(Boolean, nullable=False, default=False, server_default="false")
+    run     = relationship("AbcRun", back_populates="items")
+    product = relationship("Product")
+    __table_args__ = (CheckConstraint("category IN ('A', 'B', 'C')", name="ck_abc_class_category"),)
