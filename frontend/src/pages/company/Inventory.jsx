@@ -10,35 +10,80 @@ const TYPE_MAP = {
   adjustment: { label: 'Ajuste',      color: 'var(--warning)', icon: RefreshCw },
 }
 
+// Motivos por tipo de movimiento: [código, etiqueta en español]
+const REASONS = {
+  in: [
+    ['compra', 'Compra'],
+    ['devolucion_cliente', 'Devolución de cliente'],
+    ['stock_inicial', 'Stock inicial'],
+    ['otro', 'Otro'],
+  ],
+  out: [
+    ['venta', 'Venta'],
+    ['merma', 'Merma'],
+    ['uso_interno', 'Uso interno'],
+    ['devolucion_proveedor', 'Devolución a proveedor'],
+    ['otro', 'Otro'],
+  ],
+  adjustment: [['ajuste_conteo', 'Ajuste por conteo']],
+}
+const REASON_LABELS = Object.fromEntries([...REASONS.in, ...REASONS.out, ...REASONS.adjustment])
+const ALL_REASONS = Object.entries(REASON_LABELS)
+const PAGE_SIZE = 50
+const EMPTY_FORM = { product_id: '', movement_type: 'in', reason_code: 'compra', quantity: '', reason: '' }
+const EMPTY_FILTERS = { product_id: '', movement_type: '', reason_code: '', date_from: '', date_to: '' }
+
+const fmtLima = (iso) =>
+  new Date(iso).toLocaleString('es-PE', {
+    timeZone: 'America/Lima', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+
 export default function Inventory() {
   const [movements, setMovements] = useState([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [products, setProducts] = useState([])
   const [showModal, setShowModal] = useState(false)
-  const [form, setForm] = useState({ product_id: '', movement_type: 'in', quantity: '', reason: '' })
+  const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const { addToast } = useToast()
 
-  const load = () => {
-    api.get('/api/inventory/movements').then(r => setMovements(r.data))
-    api.get('/api/products').then(r => setProducts(r.data))
+  const loadMovements = () => {
+    const params = { limit: PAGE_SIZE, offset: page * PAGE_SIZE }
+    Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = v })
+    return api.get('/api/inventory/movements', { params })
+      .then(r => { setMovements(r.data.items); setTotal(r.data.total) })
+      .catch(() => addToast('No se pudo cargar el historial', 'error'))
   }
+  const loadProducts = () => api.get('/api/products').then(r => setProducts(r.data))
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { loadProducts() }, [])
+  useEffect(() => { loadMovements() }, [page, filters])
+
+  const setFilter = (k, v) => { setPage(0); setFilters(f => ({ ...f, [k]: v })) }
+  const setType = (type) => setForm(f => ({ ...f, movement_type: type, reason_code: REASONS[type][0][0] }))
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const save = async () => {
     setSaving(true)
     try {
       await api.post('/api/inventory/movements', {
-        ...form,
         product_id: parseInt(form.product_id),
+        movement_type: form.movement_type,
+        reason_code: form.reason_code,
         quantity: parseInt(form.quantity),
+        reason: form.reason.trim() || null,
       })
-      addToast('Movimiento registrado', 'success')
+      addToast(form.movement_type === 'out' && form.reason_code === 'venta'
+        ? 'Salida por venta registrada (se creó la venta)' : 'Movimiento registrado', 'success')
       setShowModal(false)
-      setForm({ product_id: '', movement_type: 'in', quantity: '', reason: '' })
-      load()
+      setForm(EMPTY_FORM)
+      loadProducts()
+      if (page === 0) loadMovements(); else setPage(0)
     } catch (err) {
-      addToast(err.response?.data?.detail || 'Error al registrar', 'error')
+      const d = err.response?.data?.detail
+      addToast(typeof d === 'string' ? d : 'Error al registrar', 'error')
     } finally { setSaving(false) }
   }
 
@@ -94,6 +139,38 @@ export default function Inventory() {
         <div style={{ padding: '16px 18px', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 13 }}>
           Historial de movimientos
         </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '12px 18px', borderBottom: '1px solid var(--border)', alignItems: 'flex-end' }}>
+          <div className="form-group" style={{ minWidth: 180 }}>
+            <label className="form-label">Producto</label>
+            <select className="form-input" value={filters.product_id} onChange={e => setFilter('product_id', e.target.value)}>
+              <option value="">Todos</option>
+              {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Tipo</label>
+            <select className="form-input" value={filters.movement_type} onChange={e => setFilter('movement_type', e.target.value)}>
+              <option value="">Todos</option>
+              {Object.entries(TYPE_MAP).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Motivo</label>
+            <select className="form-input" value={filters.reason_code} onChange={e => setFilter('reason_code', e.target.value)}>
+              <option value="">Todos</option>
+              {ALL_REASONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Desde</label>
+            <input type="date" className="form-input" value={filters.date_from} onChange={e => setFilter('date_from', e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Hasta</label>
+            <input type="date" className="form-input" value={filters.date_to} onChange={e => setFilter('date_to', e.target.value)} />
+          </div>
+          <button className="btn btn-ghost" onClick={() => { setPage(0); setFilters(EMPTY_FILTERS) }}>Limpiar filtros</button>
+        </div>
         {movements.length === 0 ? (
           <div className="empty-state"><Boxes size={32} /><p>Sin movimientos registrados.</p></div>
         ) : (
@@ -101,13 +178,15 @@ export default function Inventory() {
             <table>
               <thead>
                 <tr>
-                  <th>Tipo</th>
+                  <th>Fecha (Lima)</th>
                   <th>Producto</th>
+                  <th>Tipo</th>
+                  <th>Motivo</th>
                   <th style={{ textAlign: 'right' }}>Cantidad</th>
                   <th style={{ textAlign: 'right' }}>Stock anterior</th>
                   <th style={{ textAlign: 'right' }}>Stock nuevo</th>
-                  <th>Motivo</th>
-                  <th>Fecha</th>
+                  <th>Usuario</th>
+                  <th>Nota</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,15 +195,18 @@ export default function Inventory() {
                   const Icon = t.icon
                   return (
                     <tr key={m.id}>
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtLima(m.created_at)}</td>
+                      <td>
+                        <div>{m.product_name}</div>
+                        {m.product_code && <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{m.product_code}</div>}
+                      </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Icon size={14} color={t.color} />
                           <span style={{ fontSize: 12, color: t.color, fontWeight: 500 }}>{t.label}</span>
                         </div>
                       </td>
-                      <td>
-                        {products.find(p => p.id === m.product_id)?.name || `Producto #${m.product_id}`}
-                      </td>
+                      <td style={{ fontSize: 12 }}>{m.reason_code ? (REASON_LABELS[m.reason_code] || m.reason_code) : 'Sin motivo'}</td>
                       <td style={{ textAlign: 'right' }}>
                         <span className="mono" style={{ color: t.color, fontWeight: 600 }}>
                           {m.movement_type === 'out' ? '-' : m.movement_type === 'adjustment' ? '=' : '+'}{m.quantity}
@@ -136,10 +218,8 @@ export default function Inventory() {
                       <td style={{ textAlign: 'right' }}>
                         <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>{m.new_stock ?? '—'}</span>
                       </td>
+                      <td style={{ fontSize: 12 }}>{m.user_name || '—'}</td>
                       <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{m.reason || '—'}</td>
-                      <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {new Date(m.created_at).toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                      </td>
                     </tr>
                   )
                 })}
@@ -147,6 +227,13 @@ export default function Inventory() {
             </table>
           </div>
         )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 18px', borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-secondary)' }}>
+          <span>{total} movimiento(s) · Página {page + 1} de {pages}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-ghost btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button>
+            <button className="btn btn-ghost btn-sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Siguiente</button>
+          </div>
+        </div>
       </div>
 
       {/* Movement Modal */}
@@ -180,13 +267,24 @@ export default function Inventory() {
                         color: form.movement_type === key ? t.color : 'var(--text-secondary)',
                         background: form.movement_type === key ? `${t.color}18` : '',
                       }}
-                      onClick={() => setForm({ ...form, movement_type: key })}
+                      onClick={() => setType(key)}
                     >
                       <t.icon size={13} />
                       {t.label}
                     </button>
                   ))}
                 </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Motivo *</label>
+                <select className="form-input" value={form.reason_code} onChange={e => setForm({ ...form, reason_code: e.target.value })}>
+                  {REASONS[form.movement_type].map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+                {form.movement_type === 'out' && form.reason_code === 'venta' && (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                    Se creará una venta al precio de venta actual del producto y contará como demanda.
+                  </div>
+                )}
               </div>
               <div className="form-group">
                 <label className="form-label">
@@ -199,11 +297,11 @@ export default function Inventory() {
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Motivo / Referencia</label>
+                <label className="form-label">Nota (opcional)</label>
                 <input
                   className="form-input" value={form.reason}
                   onChange={e => setForm({ ...form, reason: e.target.value })}
-                  placeholder="Ej: Compra proveedor, conteo físico..."
+                  placeholder="Ej: N.º de guía, observaciones..."
                 />
               </div>
             </div>

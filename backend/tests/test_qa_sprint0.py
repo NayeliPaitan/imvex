@@ -35,7 +35,7 @@ def test_manager_puede_crear_producto_categoria_y_movimiento(client, auth_header
     assert p.status_code == 201 and p.json()["category_id"] == cat.json()["id"]
     m = _mov(client, h, p.json()["id"], "in", 3)
     assert m.status_code == 201 and m.json()["new_stock"] == 5
-    assert client.get("/api/inventory/movements", headers=h).json()[0]["id"] == m.json()["id"]
+    assert client.get("/api/inventory/movements", headers=h).json()["items"][0]["id"] == m.json()["id"]
 
 
 def test_cashier_lee_catalogo_pero_no_escribe(client, auth_headers, cashier_a, product_a, category_a):
@@ -83,8 +83,8 @@ def test_aislamiento_completo_productos_categorias_movimientos(
     assert mv.status_code == 201
     assert client.get("/api/products", headers=hb).json() == []
     assert client.get("/api/inventory/categories", headers=hb).json() == []
-    assert client.get("/api/inventory/movements", headers=hb).json() == []
-    assert client.get("/api/inventory/movements", params={"product_id": product_a.id}, headers=hb).json() == []
+    assert client.get("/api/inventory/movements", headers=hb).json() == {"total": 0, "items": []}
+    assert client.get("/api/inventory/movements", params={"product_id": product_a.id}, headers=hb).json() == {"total": 0, "items": []}
     assert client.get(f"/api/products/{product_a.id}", headers=hb).status_code == 404
     assert client.put(f"/api/products/{product_a.id}", json={"name": "x"}, headers=hb).status_code == 404
     assert client.delete(f"/api/products/{product_a.id}", headers=hb).status_code == 404

@@ -18,7 +18,8 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 
 **Tablas propias de imvex que la Tesis no detalla:**
 - `companies`: multiempresa.
-- `sales` y `sale_items`: ventas y POS. Son la fuente de la demanda.
+- `sales` y `sale_items`: ventas y POS. Son la fuente de la demanda; `sales.source` distingue `pos`, `inventory` e `import` (Sprint 2).
+- `sales_imports`: lotes de importación del historial (HU-007, Sprint 2).
 - `password_reset_tokens`: HU-003.
 - `company_settings`: parámetros por empresa.
 

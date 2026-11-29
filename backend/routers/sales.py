@@ -17,13 +17,19 @@ router = APIRouter(
 
 @router.get("", response_model=List[schemas.SaleOut])
 def list_sales(
+    include_imported: bool = False,
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
 ):
-    return (
+    q = (
         db.query(models.Sale)
         .options(joinedload(models.Sale.items).joinedload(models.SaleItem.product))
         .filter(models.Sale.company_id == company_id)
+    )
+    if not include_imported:
+        q = q.filter(models.Sale.source != "import")
+    return (
+        q
         .order_by(models.Sale.sale_date.desc())
         .limit(100)
         .all()
@@ -45,6 +51,7 @@ def sales_today(
             models.Sale.sale_date >= start,
             models.Sale.sale_date < end,
             models.Sale.status == "completed",
+            models.Sale.source != "import",  # el historial importado no es dinero del día
         )
         .order_by(models.Sale.sale_date.desc())
         .all()
@@ -68,6 +75,7 @@ def cierre_caja(
             models.Sale.sale_date >= start,
             models.Sale.sale_date < end,
             models.Sale.status == "completed",
+            models.Sale.source != "import",  # el historial importado no es dinero del día
         )
         .all()
     )
@@ -153,6 +161,8 @@ def create_sale(
         subtotal_total += subtotal
         items_to_create.append((product, quantity, unit_price, subtotal))
 
+    if subtotal_total > Decimal("9999999999.99"):
+        raise HTTPException(status_code=400, detail="El total de la venta excede el máximo permitido")
     if payload.discount > subtotal_total:
         raise HTTPException(status_code=400, detail="El descuento no puede superar el subtotal")
     total = subtotal_total - payload.discount
@@ -187,6 +197,7 @@ def create_sale(
             previous_stock=prev_stock,
             new_stock=product.stock,
             reason=f"Venta #{sale.id}",
+            reason_code="venta",
             reference_id=sale.id,
         ))
 

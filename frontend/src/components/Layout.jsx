@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import {
   LayoutDashboard, Building2, Package, ShoppingCart,
   Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
-  Link as LinkIcon, Upload, UserCog,
+  Link as LinkIcon, Upload, UserCog, FileUp,
   Sun, Moon,
 } from 'lucide-react'
 import api from '../api'
@@ -35,6 +35,7 @@ const COMPANY_NAV = [
   { section: 'Movimientos' },
   { to: '/company/sales',       label: 'Ventas',      icon: ShoppingCart },
   { to: '/company/inventory',   label: 'Inventario',  icon: Boxes },
+  { to: '/company/import',      label: 'Importar historial', icon: FileUp },
 
   { section: 'Administración' },
   { to: '/company/users',      label: 'Usuarios',    icon: UserCog },

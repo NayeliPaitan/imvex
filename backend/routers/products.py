@@ -103,6 +103,7 @@ def create_product(
                 previous_stock=0,
                 new_stock=product.stock,
                 reason="Stock inicial",
+                reason_code="stock_inicial",
             ))
         db.commit()
     except IntegrityError:

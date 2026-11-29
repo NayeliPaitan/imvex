@@ -98,10 +98,28 @@ class Sale(Base):
     payment_method = Column(String(30), default="efectivo")
     notes          = Column(Text)
     status         = Column(String(30), default="completed")
+    # Origen: pos (POS / pantalla de ventas), inventory (salida por venta) o import (historial importado)
+    source         = Column(String(20), nullable=False, default="pos", server_default="pos")
+    import_id      = Column(Integer, ForeignKey("sales_imports.id"), nullable=True)
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     company = relationship("Company", back_populates="sales")
     user    = relationship("User", back_populates="sales")
     items   = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
+
+
+class SalesImport(Base):
+    __tablename__ = "sales_imports"
+    id            = Column(Integer, primary_key=True)
+    company_id    = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id       = Column(Integer, ForeignKey("users.id"), nullable=True)
+    filename      = Column(String(255), nullable=False)
+    file_hash     = Column(String(64), nullable=False)
+    rows_total    = Column(Integer, nullable=False, default=0)
+    rows_imported = Column(Integer, nullable=False, default=0)
+    rows_rejected = Column(Integer, nullable=False, default=0)
+    status        = Column(String(20), nullable=False, default="completed")
+    created_at    = Column(DateTime(timezone=True), server_default=func.now())
+    user = relationship("User")
 
 
 class SaleItem(Base):
@@ -127,6 +145,7 @@ class InventoryMovement(Base):
     previous_stock = Column(Integer)
     new_stock      = Column(Integer)
     reason         = Column(Text)
+    reason_code    = Column(String(30))
     reference_id   = Column(Integer)
     created_at     = Column(DateTime(timezone=True), server_default=func.now())
     product = relationship("Product", back_populates="movements")

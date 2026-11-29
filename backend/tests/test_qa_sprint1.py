@@ -107,7 +107,7 @@ def test_stock_inicial_movimiento_completo_y_visible_en_inventario(client, auth_
     assert (m.movement_type, m.quantity, m.previous_stock, m.new_stock, m.reason, m.user_id) == \
         ("in", 10, 0, 10, "Stock inicial", admin_a.id)
     inv = client.get("/api/inventory/movements", headers=auth_headers(admin_a))
-    assert inv.status_code == 200 and any(x["reason"] == "Stock inicial" for x in inv.json())
+    assert inv.status_code == 200 and any(x["reason"] == "Stock inicial" for x in inv.json()["items"])
 
 
 def test_put_sin_stock_conserva_stock_y_rechaza_cualquier_stock(client, auth_headers, db, admin_a):

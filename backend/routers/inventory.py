@@ -2,13 +2,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from typing import List
+from datetime import date
+from decimal import Decimal
+from typing import List, Optional
+from fastapi import Query
 import models, schemas
 from database import get_db
 from auth import require_roles, get_company_id, get_current_user
 from timeutils import lima_day_bounds, lima_month_bounds
 
 R = models.UserRole
+MAX_STOCK = 2_147_483_647
+MAX_TOTAL = Decimal("9999999999.99")  # Numeric(12, 2)
 router = APIRouter(prefix="/api/inventory", tags=["inventory"])
 
 # Categorías: lectura también para el POS; movimientos solo administración de inventario.
@@ -133,18 +138,46 @@ def delete_category(
 
 # ─── Movements ────────────────────────────────────────────────────────────────
 
-@router.get("/movements", response_model=List[schemas.MovementOut], dependencies=[Depends(INVENTORY_ROLES)])
+@router.get("/movements", response_model=schemas.MovementList, dependencies=[Depends(INVENTORY_ROLES)])
 def list_movements(
-    product_id: int = None,
+    product_id: Optional[int] = None,
+    movement_type: Optional[str] = None,
+    reason_code: Optional[str] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     company_id: int = Depends(get_company_id),
 ):
-    q = db.query(models.InventoryMovement).filter(
-        models.InventoryMovement.company_id == company_id
+    M = models.InventoryMovement
+    q = (
+        db.query(M, models.User.full_name, models.User.username, models.Product.code, models.Product.name)
+        .join(models.Product, models.Product.id == M.product_id)
+        .outerjoin(models.User, models.User.id == M.user_id)
+        .filter(M.company_id == company_id)
     )
     if product_id:
-        q = q.filter(models.InventoryMovement.product_id == product_id)
-    return q.order_by(models.InventoryMovement.created_at.desc()).limit(200).all()
+        q = q.filter(M.product_id == product_id)
+    if movement_type:
+        q = q.filter(M.movement_type == movement_type)
+    if reason_code:
+        q = q.filter(M.reason_code == reason_code)
+    # Rango de días de Lima (inclusive en ambos extremos)
+    if date_from:
+        q = q.filter(M.created_at >= lima_day_bounds(date_from)[0])
+    if date_to:
+        q = q.filter(M.created_at < lima_day_bounds(date_to)[1])
+    total = q.count()
+    rows = q.order_by(M.created_at.desc(), M.id.desc()).offset(offset).limit(limit).all()
+    items = []
+    for m, full_name, username, code, name in rows:
+        out = schemas.MovementOut.model_validate(m)
+        out.user_name = full_name or username
+        out.product_code = code
+        out.product_name = name
+        items.append(out)
+    return schemas.MovementList(total=total, items=items)
 
 
 @router.post("/movements", response_model=schemas.MovementOut, status_code=201,
@@ -166,13 +199,43 @@ def create_movement(
     if not product:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
 
+    if (payload.movement_type == "out" and payload.reason_code == "venta"
+            and not product.is_active):
+        # Crea una venta: igual que el POS, exige producto activo.
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+
     prev_stock = product.stock or 0
+    reference_id = None
     if payload.movement_type == "in":
+        if prev_stock + payload.quantity > MAX_STOCK:
+            raise HTTPException(status_code=400, detail="El stock resultante excede el máximo permitido")
         product.stock = prev_stock + payload.quantity
     elif payload.movement_type == "out":
         if prev_stock < payload.quantity:
             raise HTTPException(status_code=400, detail="Stock insuficiente")
         product.stock = prev_stock - payload.quantity
+        if payload.reason_code == "venta":
+            # Salida por venta: crea además la venta (demanda) en la misma transacción.
+            unit_price = Decimal(product.sale_price or 0)
+            subtotal = unit_price * payload.quantity
+            if subtotal > MAX_TOTAL:
+                raise HTTPException(status_code=400, detail="El total de la venta excede el máximo permitido")
+            sale = models.Sale(
+                company_id=company_id,
+                user_id=current_user.id,
+                total_amount=subtotal,
+                discount=Decimal("0"),
+                payment_method="efectivo",
+                notes="Salida por venta registrada en Inventario",
+                source="inventory",
+            )
+            db.add(sale)
+            db.flush()
+            db.add(models.SaleItem(
+                sale_id=sale.id, product_id=product.id,
+                quantity=payload.quantity, unit_price=unit_price, subtotal=subtotal,
+            ))
+            reference_id = sale.id
     else:  # adjustment: fija el stock final
         product.stock = payload.quantity
 
@@ -185,11 +248,17 @@ def create_movement(
         previous_stock=prev_stock,
         new_stock=product.stock,
         reason=payload.reason,
+        reason_code=payload.reason_code,
+        reference_id=reference_id,
     )
     db.add(movement)
     db.commit()
     db.refresh(movement)
-    return movement
+    out = schemas.MovementOut.model_validate(movement)
+    out.user_name = current_user.full_name or current_user.username
+    out.product_code = product.code
+    out.product_name = product.name
+    return out
 
 
 # ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -217,12 +286,14 @@ def dashboard_stats(
         models.Sale.company_id == company_id,
         models.Sale.sale_date >= day_start,
         models.Sale.sale_date < day_end,
+        models.Sale.source != "import",
     ).scalar()
 
     sales_month = db.query(func.coalesce(func.sum(models.Sale.total_amount), 0)).filter(
         models.Sale.company_id == company_id,
         models.Sale.sale_date >= month_start,
         models.Sale.sale_date < month_end,
+        models.Sale.source != "import",
     ).scalar()
 
     # Top 5 products by sales quantity this month
@@ -238,6 +309,7 @@ def dashboard_stats(
             models.Sale.company_id == company_id,
             models.Sale.sale_date >= month_start,
             models.Sale.sale_date < month_end,
+            models.Sale.source != "import",
         )
         .group_by(models.Product.name)
         .order_by(func.sum(models.SaleItem.quantity).desc())
@@ -247,7 +319,7 @@ def dashboard_stats(
 
     recent_sales = (
         db.query(models.Sale)
-        .filter(models.Sale.company_id == company_id)
+        .filter(models.Sale.company_id == company_id, models.Sale.source != "import")
         .order_by(models.Sale.sale_date.desc())
         .limit(5)
         .all()

@@ -10,6 +10,7 @@ import Categories       from './pages/company/Categories'
 import Sales            from './pages/company/Sales'
 import Inventory        from './pages/company/Inventory'
 import Users            from './pages/company/Users'
+import Import           from './pages/company/Import'
 import POS              from './pages/pos/POS'
 
 function homeFor(role) {
@@ -81,6 +82,9 @@ export default function App() {
         } />
         <Route path="/company/users" element={
           <RequireAuth allowedRoles={['company_admin']}><Users /></RequireAuth>
+        } />
+        <Route path="/company/import" element={
+          <RequireAuth allowedRoles={['company_admin']}><Import /></RequireAuth>
         } />
         <Route path="/company/inventory" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Inventory /></RequireAuth>

@@ -4,6 +4,9 @@ from datetime import datetime
 from decimal import Decimal
 from models import UserRole
 
+MAX_QTY = 1_000_000          # cantidad máxima por línea / movimiento / stock
+MAX_MONEY = Decimal("9999999.99")  # precio o costo unitario máximo
+
 # ─── Auth ─────────────────────────────────────────────────────────────────────
 class Token(BaseModel):
     access_token: str
@@ -221,10 +224,10 @@ class ProductCreate(BaseModel):
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=200)
     description: Optional[str] = None
-    unit_cost: Decimal = Field(default=Decimal("0"), ge=0)
-    sale_price: Decimal = Field(default=Decimal("0"), ge=0)
-    stock: int = Field(default=0, ge=0)
-    stock_minimum: int = Field(default=0, ge=0)
+    unit_cost: Decimal = Field(default=Decimal("0"), ge=0, le=MAX_MONEY)
+    sale_price: Decimal = Field(default=Decimal("0"), ge=0, le=MAX_MONEY)
+    stock: int = Field(default=0, ge=0, le=MAX_QTY)
+    stock_minimum: int = Field(default=0, ge=0, le=MAX_QTY)
     unit: str = "unidad"
     manual_abc: Optional[Literal["A", "B", "C"]] = None
 
@@ -238,9 +241,9 @@ class ProductUpdate(BaseModel):
     code: Optional[str] = Field(default=None, max_length=50)
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = None
-    unit_cost: Optional[Decimal] = Field(default=None, ge=0)
-    sale_price: Optional[Decimal] = Field(default=None, ge=0)
-    stock_minimum: Optional[int] = Field(default=None, ge=0)
+    unit_cost: Optional[Decimal] = Field(default=None, ge=0, le=MAX_MONEY)
+    sale_price: Optional[Decimal] = Field(default=None, ge=0, le=MAX_MONEY)
+    stock_minimum: Optional[int] = Field(default=None, ge=0, le=MAX_QTY)
     unit: Optional[str] = None
     manual_abc: Optional[Literal["A", "B", "C"]] = None
     is_active: Optional[bool] = None
@@ -278,13 +281,13 @@ class ProductOut(BaseModel):
 # ─── Sale ─────────────────────────────────────────────────────────────────────
 class SaleItemIn(BaseModel):
     product_id: int
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=MAX_QTY)
     # El precio lo fija el servidor desde product.sale_price; se acepta pero se ignora.
-    unit_price: Optional[Decimal] = Field(default=None, ge=0)
+    unit_price: Optional[Decimal] = Field(default=None, ge=0, le=MAX_MONEY)
 
 class SaleCreate(BaseModel):
     items: List[SaleItemIn] = Field(min_length=1)
-    discount: Decimal = Field(default=Decimal("0"), ge=0)
+    discount: Decimal = Field(default=Decimal("0"), ge=0, le=MAX_MONEY)
     payment_method: str = "efectivo"
     notes: Optional[str] = None
 
@@ -307,24 +310,39 @@ class SaleOut(BaseModel):
     payment_method: str
     notes: Optional[str]
     status: str
+    source: str = "pos"
     items: List[SaleItemOut] = []
     model_config = {"from_attributes": True}
 
 # ─── Inventory Movement ───────────────────────────────────────────────────────
+IN_REASONS = ("compra", "devolucion_cliente", "stock_inicial", "otro")
+OUT_REASONS = ("venta", "merma", "uso_interno", "devolucion_proveedor", "otro")
+ADJUSTMENT_REASONS = ("ajuste_conteo",)
+_REASONS_BY_TYPE = {"in": IN_REASONS, "out": OUT_REASONS, "adjustment": ADJUSTMENT_REASONS}
+_DEFAULT_REASON = {"in": "otro", "out": "otro", "adjustment": "ajuste_conteo"}
+
+
 class MovementCreate(BaseModel):
     product_id: int
     movement_type: str
-    quantity: int
-    reason: Optional[str] = None
+    quantity: int = Field(le=MAX_QTY)
+    reason_code: Optional[str] = None  # si se omite: otro (entrada/salida) o ajuste_conteo (ajuste)
+    reason: Optional[str] = None       # nota libre opcional (p. ej. número de guía)
 
     @model_validator(mode="after")
-    def _validate_quantity(self):
+    def _validate(self):
         # in/out: cantidad > 0. adjustment: stock final >= 0.
         if self.movement_type == "adjustment":
             if self.quantity < 0:
                 raise ValueError("El stock final del ajuste no puede ser negativo")
         elif self.quantity <= 0:
             raise ValueError("La cantidad debe ser mayor que 0")
+        allowed = _REASONS_BY_TYPE.get(self.movement_type)
+        if allowed is not None:  # un tipo desconocido lo rechaza el endpoint con 400
+            if self.reason_code is None:
+                self.reason_code = _DEFAULT_REASON[self.movement_type]
+            elif self.reason_code not in allowed:
+                raise ValueError(f"Motivo no válido para este tipo de movimiento. Permitidos: {', '.join(allowed)}")
         return self
 
 class MovementOut(BaseModel):
@@ -335,5 +353,15 @@ class MovementOut(BaseModel):
     previous_stock: Optional[int]
     new_stock: Optional[int]
     reason: Optional[str]
+    reason_code: Optional[str] = None
+    reference_id: Optional[int] = None
+    user_id: Optional[int] = None
+    user_name: Optional[str] = None
+    product_code: Optional[str] = None
+    product_name: Optional[str] = None
     created_at: datetime
     model_config = {"from_attributes": True}
+
+class MovementList(BaseModel):
+    total: int
+    items: List[MovementOut]
