@@ -252,3 +252,60 @@ class InventoryParameter(Base):
                         name="ck_invparams_lead_override"),
         CheckConstraint("status IN ('ok', 'insufficient_history', 'no_lead_time')", name="ck_invparams_status"),
     )
+
+
+class Alert(Base):
+    """Alertas de reposicion (HU-017) y de stock muerto (HU-018). Abierta = `resolved_at` nulo (D-23)."""
+    __tablename__ = "alerts"
+    id                     = Column(Integer, primary_key=True)
+    company_id             = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id             = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    alert_type             = Column(String(20), nullable=False)
+    message                = Column(Text, nullable=False)
+    stock_at_alert         = Column(Integer, nullable=False, default=0)
+    reorder_point_at_alert = Column(Numeric(12, 2), nullable=True)
+    days_without_rotation  = Column(Integer, nullable=True)
+    immobilized_value      = Column(Numeric(16, 2), nullable=True)
+    created_at             = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    is_read                = Column(Boolean, nullable=False, default=False, server_default="false")
+    read_at                = Column(DateTime(timezone=True), nullable=True)
+    read_by                = Column(Integer, ForeignKey("users.id"), nullable=True)
+    resolved_at            = Column(DateTime(timezone=True), nullable=True)
+    product = relationship("Product")
+    reader  = relationship("User", foreign_keys=[read_by])
+    __table_args__ = (
+        CheckConstraint("alert_type IN ('reorder', 'dead_stock')", name="ck_alerts_type"),
+        Index("ix_alerts_company_read", "company_id", "is_read"),
+    )
+
+
+class DeadStockRun(Base):
+    """Ejecucion guardada de la deteccion de capital inmovilizado (HU-018)."""
+    __tablename__ = "dead_stock_runs"
+    id                      = Column(Integer, primary_key=True)
+    company_id              = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id                 = Column(Integer, ForeignKey("users.id"), nullable=True)
+    trigger                 = Column(String(20), nullable=False)
+    threshold_days          = Column(Integer, nullable=False)
+    executed_at             = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    products_count          = Column(Integer, nullable=False, default=0)
+    total_immobilized_value = Column(Numeric(16, 2), nullable=False, default=0)
+    inventory_total_value   = Column(Numeric(16, 2), nullable=False, default=0)
+    user    = relationship("User")
+    records = relationship("DeadStockRecord", back_populates="run", cascade="all, delete-orphan")
+    __table_args__ = (CheckConstraint("trigger IN ('manual', 'scheduled')", name="ck_dead_stock_runs_trigger"),)
+
+
+class DeadStockRecord(Base):
+    __tablename__ = "dead_stock_records"
+    id                    = Column(Integer, primary_key=True)
+    run_id                = Column(Integer, ForeignKey("dead_stock_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id            = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id            = Column(Integer, ForeignKey("products.id"), nullable=False)
+    days_without_rotation = Column(Integer, nullable=False)
+    stock                 = Column(Integer, nullable=False)
+    unit_cost             = Column(Numeric(12, 2), nullable=False, default=0)
+    immobilized_value     = Column(Numeric(16, 2), nullable=False, default=0)
+    last_sale_date        = Column(Date, nullable=True)
+    run     = relationship("DeadStockRun", back_populates="records")
+    product = relationship("Product")

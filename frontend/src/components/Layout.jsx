@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
   LayoutDashboard, Building2, Package, ShoppingCart,
   Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
   Link as LinkIcon, Upload, UserCog, FileUp,
-  Sun, Moon, Truck, BookOpen, BarChart3, PackageCheck,
+  Sun, Moon, Truck, BookOpen, BarChart3, PackageCheck, Bell, Archive,
 } from 'lucide-react'
 import api from '../api'
 import { useToast } from '../hooks/useToast'
@@ -42,6 +42,8 @@ const COMPANY_NAV = [
   { section: 'Análisis' },
   { to: '/company/abc',         label: 'Clasificación ABC', icon: BarChart3 },
   { to: '/company/parameters',  label: 'Stock y reorden', icon: PackageCheck },
+  { to: '/company/alerts',      label: 'Alertas',         icon: Bell },
+  { to: '/company/dead-stock',  label: 'Capital inmovilizado', icon: Archive },
 
   { section: 'Administración' },
   { to: '/company/users',      label: 'Usuarios',    icon: UserCog },
@@ -56,6 +58,7 @@ const INVENTORY_MANAGER_NAV = [
   { to: '/company/suppliers',  label: 'Proveedores', icon: Truck },
   { to: '/company/kardex',     label: 'Kardex',      icon: BookOpen },
   { to: '/company/parameters', label: 'Stock y reorden', icon: PackageCheck },
+  { to: '/company/alerts',     label: 'Alertas',     icon: Bell },
 ]
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
@@ -257,6 +260,33 @@ function ProfileModal({ user, onClose, onSave }) {
   )
 }
 
+// ─── Campana de alertas (HU-017): contador de no leídas, cada 60 s y al navegar ─
+function AlertBell() {
+  const [count, setCount] = useState(0)
+  const location = useLocation()
+  useEffect(() => {
+    let alive = true
+    const load = () => api.get('/api/alerts/summary')
+      .then(r => { if (alive) setCount(r.data.unread_total) })
+      .catch(() => {})
+    load()
+    const timer = setInterval(load, 60000)
+    return () => { alive = false; clearInterval(timer) }
+  }, [location.pathname])
+  return (
+    <NavLink to="/company/alerts" title={count ? `${count} alerta(s) sin leer` : 'Alertas'}
+      style={{ marginLeft: 'auto', position: 'relative', display: 'inline-flex', color: 'var(--text-secondary)' }}>
+      <Bell size={17} />
+      {count > 0 && (
+        <span style={{ position: 'absolute', top: -7, right: -9, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8,
+          background: 'var(--danger)', color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </NavLink>
+  )
+}
+
 // ─── Layout ───────────────────────────────────────────────────────────────────
 export default function Layout({ children, isAdmin = false, theme = '' }) {
   const { user, logout, updateUser } = useAuth()
@@ -287,6 +317,7 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
           <span style={{ width:26, height:26, background:'var(--accent-dim)', border:'1px solid var(--accent)', borderRadius:6, display:'inline-flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:'var(--accent)', flexShrink:0 }}>S</span>
           {/* name the layout */}
           {isAdmin ? 'IMVEX' : 'Inventario'}
+          {!isAdmin && ['company_admin', 'inventory_manager'].includes(user?.role) && <AlertBell />}
         </div>
         <div style={{ flex:1, padding:'8px 0' }}>
           {navItems.map((item, i) => {

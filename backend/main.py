@@ -2,13 +2,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, companies, products, sales, inventory, users, imports, suppliers, abc, settings, parameters
+from routers import auth, companies, products, sales, inventory, users, imports, suppliers, abc, settings, parameters, alerts, dead_stock
 from services import scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Recálculo mensual de la clasificación ABC (HU-012); desactivado en pruebas (ENABLE_SCHEDULER=false).
+    # Jobs: ABC mensual (HU-012) y detección de stock muerto + recálculo diario (Sprint 5); desactivado en pruebas (ENABLE_SCHEDULER=false).
     if scheduler.scheduler_enabled():
         scheduler.start_scheduler()
     yield
@@ -40,6 +40,8 @@ app.include_router(suppliers.router)
 app.include_router(abc.router)
 app.include_router(settings.router)
 app.include_router(parameters.router)
+app.include_router(alerts.router)
+app.include_router(dead_stock.router)
 
 
 @app.get("/")

@@ -12,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import models
-from services import reorder
+from services import alerts, reorder
 from services.abc_runner import get_settings
 from services.demand import daily_demand
 from timeutils import to_lima, today_lima
@@ -86,6 +86,7 @@ def recalculate_product(db: Session, product: models.Product,
     param.reorder_point = _dec(res.reorder_point, 2)
     param.calculated_at = datetime.now(timezone.utc)
     db.flush()
+    alerts.safe_evaluate_product(db, product, param)  # paso 10 (D-20): alerta de reposicion; no interrumpe el calculo
     return param
 
 

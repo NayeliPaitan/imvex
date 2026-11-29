@@ -24,9 +24,9 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 | HU-014 | Configuración de nivel de servicio y lead time | 5 | 4 | 4 | Hecho |
 | HU-015 | Cálculo del stock de seguridad | 8 | 4 | 4 | Hecho |
 | HU-016 | Cálculo del punto de reorden | 8 | 4 | 4 | Hecho |
-| HU-017 | Alertas de punto de reorden | 5 | 5 | 5 | Pendiente |
-| HU-018 | Detección de productos sin rotación | 8 | 5 | 5 | Pendiente |
-| HU-019 | Valorización del capital inmovilizado | 5 | 5 | 5 | Pendiente |
+| HU-017 | Alertas de punto de reorden | 5 | 5 | 5 | Hecho |
+| HU-018 | Detección de productos sin rotación | 8 | 5 | 5 | Hecho |
+| HU-019 | Valorización del capital inmovilizado | 5 | 5 | 5 | Hecho |
 | HU-020 | Dashboard de indicadores de inventario | 8 | 6 | 6 | Pendiente |
 | HU-021 | Generación y exportación de reportes | 5 | 6 | 6 | Pendiente |
 | HU-022 | Acceso web multiplataforma | 5 | 6 | 6 | Pendiente |

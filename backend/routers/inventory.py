@@ -10,6 +10,7 @@ import models, schemas
 from database import get_db
 from auth import require_roles, get_company_id, get_current_user
 from timeutils import lima_day_bounds, lima_month_bounds
+from services.alerts import safe_evaluate_alerts
 from services.reorder_runner import safe_recalculate
 
 R = models.UserRole
@@ -258,6 +259,9 @@ def create_movement(
         # T6: las salidas y ajustes recalculan SS/ROP; una entrada no cambia la demanda
         # (needs_reorder se evalua siempre con el stock actual).
         safe_recalculate(db, company_id, [payload.product_id])
+    else:
+        # Una entrada reevalua la alerta de reposicion con el stock nuevo (se resuelve si supera el ROP)
+        safe_evaluate_alerts(db, company_id, [payload.product_id])
     db.refresh(movement)
     out = schemas.MovementOut.model_validate(movement)
     out.user_name = current_user.full_name or current_user.username

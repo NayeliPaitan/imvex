@@ -15,6 +15,8 @@ import Suppliers        from './pages/company/Suppliers'
 import Kardex           from './pages/company/Kardex'
 import AbcReport        from './pages/company/AbcReport'
 import Parameters       from './pages/company/Parameters'
+import Alerts           from './pages/company/Alerts'
+import DeadStock        from './pages/company/DeadStock'
 import POS              from './pages/pos/POS'
 
 function homeFor(role) {
@@ -101,6 +103,12 @@ export default function App() {
         } />
         <Route path="/company/parameters" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Parameters /></RequireAuth>
+        } />
+        <Route path="/company/alerts" element={
+          <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Alerts /></RequireAuth>
+        } />
+        <Route path="/company/dead-stock" element={
+          <RequireAuth allowedRoles={['company_admin']}><DeadStock /></RequireAuth>
         } />
         <Route path="/company/inventory" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Inventory /></RequireAuth>

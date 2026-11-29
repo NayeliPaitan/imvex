@@ -13,8 +13,8 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 | movimientos_inventario | `inventory_movements` | Existente | `tipo_movimiento` corresponde a `movement_type`, con los valores `in`, `out` y `adjustment`. Cada salida por venta se registra con `reference_id` igual al id de la venta. |
 | clasificacion_abc | `abc_classifications` (detalle) y `abc_runs` (ejecuciones) | Nueva (migración 0005) | Sprint 3 (HU-011 a HU-013). `categoria_abc` corresponde a `category`; `porcentaje_acumulado` a `cumulative_percentage`; `fecha_calculo` a `abc_runs.executed_at`. |
 | parametros_inventario | `inventory_parameters` | Nueva (migración 0006) | Sprint 4 (HU-014 a HU-016). `nivel_servicio_objetivo` corresponde a `service_level` (propio) y `service_level_used`; `demanda_promedio` a `avg_daily_demand`; `desviacion_estandar` a `demand_std`; `stock_seguridad` a `safety_stock`; `punto_reorden` a `reorder_point`; `fecha_actualizacion` a `calculated_at`. |
-| capital_inmovilizado | `dead_stock_records` | Nueva | Sprint 5 (HU-018 y HU-019) |
-| alertas | `alerts` | Nueva | Sprint 5 (HU-017). `tipo_alerta` toma los valores `reorder` o `dead_stock`. `estado` es `is_read`. |
+| capital_inmovilizado | `dead_stock_records` (detalle) y `dead_stock_runs` (ejecuciones) | Nueva (migración 0007) | Sprint 5 (HU-018 y HU-019). `dias_sin_rotacion` corresponde a `days_without_rotation`; `valor_inmovilizado` a `immobilized_value`; `fecha_deteccion` a `dead_stock_runs.executed_at`. |
+| alertas | `alerts` | Nueva (migración 0007) | Sprint 5 (HU-017). `tipo_alerta` toma los valores `reorder` o `dead_stock`. `estado` es `is_read`. Se agregaron `resolved_at`, `read_at` y `read_by`. |
 
 **Tablas propias de imvex que la Tesis no detalla:**
 - `companies`: multiempresa.
@@ -38,6 +38,6 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 |---|---|
 | Tabla 35, ClasificarABC | `backend/services/abc.py` (`classify_abc`) y `abc_runner.py` (Sprint 3, implementado) |
 | Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (`compute_reorder`) y `reorder_runner.py` (Sprint 4, implementado) |
-| Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (Sprint 5) |
+| Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (`detect_dead_stock`) y `dead_stock_runner.py` (Sprint 5, implementado) |
 
 Este documento se actualiza al cierre de cada Sprint con las rutas reales.
