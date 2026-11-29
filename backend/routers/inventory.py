@@ -10,6 +10,7 @@ import models, schemas
 from database import get_db
 from auth import require_roles, get_company_id, get_current_user
 from timeutils import lima_day_bounds, lima_month_bounds
+from services.reorder_runner import safe_recalculate
 
 R = models.UserRole
 MAX_STOCK = 2_147_483_647
@@ -253,6 +254,10 @@ def create_movement(
     )
     db.add(movement)
     db.commit()
+    if payload.movement_type in ("out", "adjustment"):
+        # T6: las salidas y ajustes recalculan SS/ROP; una entrada no cambia la demanda
+        # (needs_reorder se evalua siempre con el stock actual).
+        safe_recalculate(db, company_id, [payload.product_id])
     db.refresh(movement)
     out = schemas.MovementOut.model_validate(movement)
     out.user_name = current_user.full_name or current_user.username

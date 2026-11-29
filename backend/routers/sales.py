@@ -7,6 +7,7 @@ from database import get_db
 import models, schemas
 from auth import require_roles, get_company_id, get_current_user
 from timeutils import today_lima, lima_day_bounds, to_lima
+from services.reorder_runner import safe_recalculate
 
 R = models.UserRole
 router = APIRouter(
@@ -202,6 +203,7 @@ def create_sale(
         ))
 
     db.commit()
+    safe_recalculate(db, company_id, list(requested))  # T6: tras confirmar la venta; un fallo no la afecta
     db.refresh(sale)
     return sale
 

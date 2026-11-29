@@ -303,6 +303,8 @@ class ProductOut(BaseModel):
     supplier_name: Optional[str] = None
     supplier_lead_time_days: Optional[int] = None
     abc_category: Optional[str] = None
+    reorder_point: Optional[float] = None
+    needs_reorder: bool = False
     model_config = {"from_attributes": True}
 
 # ─── Supplier ─────────────────────────────────────────────────────────────────
@@ -492,3 +494,42 @@ class MovementOut(BaseModel):
 class MovementList(BaseModel):
     total: int
     items: List[MovementOut]
+
+
+# ─── Ajustes de la empresa y parametros de inventario (Sprint 4) ───────────────
+_LEVEL_MIN = Decimal("0.50")
+_LEVEL_MAX = Decimal("0.999")
+
+
+def _three_decimals(v):
+    if v is not None and v != v.quantize(Decimal("0.001")):
+        raise ValueError("El nivel de servicio admite como máximo 3 decimales")
+    return v
+
+
+class SettingsUpdate(BaseModel):
+    """Actualizacion parcial de los ajustes; un null explicito se ignora."""
+    _lvl = field_validator("service_level")(classmethod(lambda cls, v: _three_decimals(v)))
+    service_level: Optional[Decimal] = Field(default=None, ge=_LEVEL_MIN, le=_LEVEL_MAX)
+    demand_window_days: Optional[int] = Field(default=None, ge=30, le=730)
+    min_history_days: Optional[int] = Field(default=None, ge=7, le=365)
+    abc_window_days: Optional[int] = Field(default=None, ge=30, le=730)
+    dead_stock_days: Optional[Literal[90, 180, 365]] = None
+
+
+class SettingsOut(BaseModel):
+    service_level: float
+    demand_window_days: int
+    min_history_days: int
+    abc_window_days: int
+    dead_stock_days: int
+    recalculated_products: Optional[int] = None
+    model_config = {"from_attributes": True}
+
+
+class ParameterUpdate(BaseModel):
+    """Los campos presentes se aplican (null = usar el valor de la empresa / del proveedor); los ausentes no cambian."""
+    _lvl = field_validator("service_level")(classmethod(lambda cls, v: _three_decimals(v)))
+    service_level: Optional[Decimal] = Field(default=None, ge=_LEVEL_MIN, le=_LEVEL_MAX)
+    lead_time_override_days: Optional[int] = Field(default=None, ge=1, le=365)
+    supplier_id: Optional[int] = None

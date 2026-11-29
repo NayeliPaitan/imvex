@@ -47,6 +47,12 @@ Accede a:
   ```bash
   docker compose exec backend pytest -q
   ```
+  Las pruebas de volumen (p. ej. la importación de 20 000 filas) llevan el marcador `slow`
+  (declarado en `backend/pytest.ini`). La suite rápida las excluye:
+  ```bash
+  docker compose exec backend pytest -q -m "not slow"   # suite rápida
+  docker compose exec backend pytest -q                 # suite completa
+  ```
 - Variables de entorno de referencia: `.env.example`.
 - `ENABLE_SCHEDULER=true` (en `docker-compose.yml`) activa el recálculo mensual de la clasificación ABC
   (día 1 a las 02:00, hora de Lima). Las pruebas lo fuerzan a `false`.

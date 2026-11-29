@@ -12,7 +12,7 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 | productos | `products` | Existente; se agregó `manual_abc` (Sprint 1, migración 0003); `supplier_id` en el Sprint 3 | `codigo` corresponde a `code`; `descripcion` a `name` y `description`; `costo_unitario` a `unit_cost`; `precio_venta` a `sale_price`; `stock_actual` a `stock`. |
 | movimientos_inventario | `inventory_movements` | Existente | `tipo_movimiento` corresponde a `movement_type`, con los valores `in`, `out` y `adjustment`. Cada salida por venta se registra con `reference_id` igual al id de la venta. |
 | clasificacion_abc | `abc_classifications` (detalle) y `abc_runs` (ejecuciones) | Nueva (migración 0005) | Sprint 3 (HU-011 a HU-013). `categoria_abc` corresponde a `category`; `porcentaje_acumulado` a `cumulative_percentage`; `fecha_calculo` a `abc_runs.executed_at`. |
-| parametros_inventario | `inventory_parameters` | Nueva | Sprint 4 (HU-014 a HU-016) |
+| parametros_inventario | `inventory_parameters` | Nueva (migración 0006) | Sprint 4 (HU-014 a HU-016). `nivel_servicio_objetivo` corresponde a `service_level` (propio) y `service_level_used`; `demanda_promedio` a `avg_daily_demand`; `desviacion_estandar` a `demand_std`; `stock_seguridad` a `safety_stock`; `punto_reorden` a `reorder_point`; `fecha_actualizacion` a `calculated_at`. |
 | capital_inmovilizado | `dead_stock_records` | Nueva | Sprint 5 (HU-018 y HU-019) |
 | alertas | `alerts` | Nueva | Sprint 5 (HU-017). `tipo_alerta` toma los valores `reorder` o `dead_stock`. `estado` es `is_read`. |
 
@@ -37,7 +37,7 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 | Tesis | Implementación |
 |---|---|
 | Tabla 35, ClasificarABC | `backend/services/abc.py` (`classify_abc`) y `abc_runner.py` (Sprint 3, implementado) |
-| Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (Sprint 4) |
+| Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (`compute_reorder`) y `reorder_runner.py` (Sprint 4, implementado) |
 | Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (Sprint 5) |
 
 Este documento se actualiza al cierre de cada Sprint con las rutas reales.

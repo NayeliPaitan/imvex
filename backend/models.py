@@ -222,3 +222,33 @@ class AbcClassification(Base):
     run     = relationship("AbcRun", back_populates="items")
     product = relationship("Product")
     __table_args__ = (CheckConstraint("category IN ('A', 'B', 'C')", name="ck_abc_class_category"),)
+
+
+class InventoryParameter(Base):
+    """Parametros de reposicion por producto (HU-014 a HU-016): configuracion propia y ultimo calculo."""
+    __tablename__ = "inventory_parameters"
+    id                      = Column(Integer, primary_key=True)
+    company_id              = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id              = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    # Configuracion propia del producto (nulo = usar la de la empresa / la del proveedor)
+    service_level           = Column(Numeric(4, 3), nullable=True)
+    lead_time_override_days = Column(Integer, nullable=True)
+    # Ultimo calculo
+    service_level_used      = Column(Numeric(4, 3), nullable=True)
+    lead_time_used          = Column(Integer, nullable=True)
+    z_value                 = Column(Numeric(8, 4), nullable=True)
+    avg_daily_demand        = Column(Numeric(12, 4), nullable=True)
+    demand_std              = Column(Numeric(12, 4), nullable=True)
+    history_days            = Column(Integer, nullable=True)
+    safety_stock            = Column(Numeric(12, 2), nullable=True)
+    reorder_point           = Column(Numeric(12, 2), nullable=True)
+    status                  = Column(String(30), nullable=False, default="insufficient_history",
+                                     server_default="insufficient_history")
+    calculated_at           = Column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("product_id", name="uq_inventory_parameters_product"),
+        CheckConstraint("service_level IS NULL OR service_level BETWEEN 0.5 AND 0.999", name="ck_invparams_service_level"),
+        CheckConstraint("lead_time_override_days IS NULL OR lead_time_override_days BETWEEN 1 AND 365",
+                        name="ck_invparams_lead_override"),
+        CheckConstraint("status IN ('ok', 'insufficient_history', 'no_lead_time')", name="ck_invparams_status"),
+    )

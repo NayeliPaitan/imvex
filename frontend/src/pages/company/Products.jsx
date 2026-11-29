@@ -181,6 +181,7 @@ export default function Products() {
                   <th style={{ textAlign: 'right' }}>Precio</th>
                   <th style={{ textAlign: 'right' }}>Margen</th>
                   <th style={{ textAlign: 'center' }}>Stock</th>
+                  <th style={{ textAlign: 'right' }} title="Punto de reorden calculado a partir de la demanda (Sprint 4)">Punto de reorden</th>
                   <th></th>
                 </tr>
               </thead>
@@ -189,7 +190,10 @@ export default function Products() {
                   const lowStock = p.stock <= p.stock_minimum
                   const m = margin(p)
                   return (
-                    <tr key={p.id} style={p.is_active ? undefined : { opacity: 0.55 }}>
+                    <tr key={p.id} style={{
+                      ...(p.is_active ? {} : { opacity: 0.55 }),
+                      ...(p.needs_reorder ? { background: 'var(--danger-dim)' } : {}),
+                    }}>
                       <td><span className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.code || '—'}</span></td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{p.name}</div>
@@ -229,6 +233,14 @@ export default function Products() {
                           </span>
                         </div>
                         {lowStock && <div style={{ fontSize: 10, color: 'var(--warning)', marginTop: 2 }}>Mín: {p.stock_minimum}</div>}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        {p.reorder_point == null
+                          ? <span style={{ color: 'var(--text-muted)' }} title="Sin historial suficiente o sin tiempo de entrega">—</span>
+                          : <>
+                              <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{Number(p.reorder_point).toFixed(2)}</span>
+                              {p.needs_reorder && <div><span className="badge badge-danger" style={{ marginTop: 3 }}>Reponer</span></div>}
+                            </>}
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>

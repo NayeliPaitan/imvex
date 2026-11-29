@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, companies, products, sales, inventory, users, imports, suppliers, abc
+from routers import auth, companies, products, sales, inventory, users, imports, suppliers, abc, settings, parameters
 from services import scheduler
 
 
@@ -38,6 +38,8 @@ app.include_router(users.router)
 app.include_router(imports.router)
 app.include_router(suppliers.router)
 app.include_router(abc.router)
+app.include_router(settings.router)
+app.include_router(parameters.router)
 
 
 @app.get("/")

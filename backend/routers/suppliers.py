@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 import models, schemas
 from auth import get_company_id, require_roles
 from database import get_db
+from services.reorder_runner import safe_recalculate
 
 router = APIRouter(prefix="/api/suppliers", tags=["suppliers"])
 
@@ -105,6 +106,7 @@ def update_supplier(
             data.pop(key)
     if "name" in data:
         _check_name_unique(db, company_id, data["name"], exclude_id=supplier.id)
+    lead_changed = "lead_time_days" in data and data["lead_time_days"] != supplier.lead_time_days
     for key, value in data.items():
         setattr(supplier, key, value)
     try:
@@ -112,6 +114,9 @@ def update_supplier(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Ya existe un proveedor con ese nombre en tu empresa")
+    if lead_changed:  # los productos del proveedor usan su nuevo tiempo de entrega
+        safe_recalculate(db, company_id, [pid for (pid,) in db.query(models.Product.id).filter(
+            models.Product.supplier_id == supplier.id, models.Product.company_id == company_id).all()])
     db.refresh(supplier)
     return _with_counts(db, [supplier], company_id)[0]
 

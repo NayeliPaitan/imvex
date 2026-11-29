@@ -8,6 +8,7 @@ from database import get_db
 import models, schemas
 from auth import require_roles, get_company_id, get_current_user
 from services.abc_runner import latest_categories
+from services.reorder_runner import needs_reorder, safe_recalculate
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 
@@ -45,8 +46,16 @@ def _validate_supplier(db: Session, supplier_id: Optional[int], company_id: int)
 def _with_abc(db: Session, products, company_id: int):
     """Adjunta abc_category (de la última ejecución ABC, o None) a cada producto."""
     cats = latest_categories(db, company_id)
+    rops = {}
+    ids = [p.id for p in products]
+    if ids:
+        rops = {pid: prm for pid, prm in db.query(models.InventoryParameter.product_id, models.InventoryParameter)
+                .filter(models.InventoryParameter.product_id.in_(ids)).all()}
     for p in products:
         p.abc_category = cats.get(p.id)
+        prm = rops.get(p.id)
+        p.reorder_point = float(prm.reorder_point) if prm is not None and prm.reorder_point is not None else None
+        p.needs_reorder = needs_reorder(p.stock, prm)
     return products
 
 
@@ -185,6 +194,7 @@ def update_product(
         _validate_supplier(db, data["supplier_id"], company_id)
     if "code" in data:
         _check_code_unique(db, company_id, data["code"], exclude_id=product.id)
+    supplier_changed = "supplier_id" in data and data["supplier_id"] != product.supplier_id
     for key, value in data.items():
         setattr(product, key, value)
     try:
@@ -192,6 +202,8 @@ def update_product(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="Ya existe un producto con ese código en tu empresa")
+    if supplier_changed:  # el tiempo de entrega cambia con el proveedor (T6)
+        safe_recalculate(db, company_id, [product.id])
     db.refresh(product)
     return _with_abc(db, [product], company_id)[0]
 

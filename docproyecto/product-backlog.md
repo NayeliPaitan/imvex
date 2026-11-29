@@ -21,9 +21,9 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 | HU-011 | Clasificación automática ABC | 8 | 3 | 3 | Hecho |
 | HU-012 | Recálculo periódico de la clasificación ABC | 5 | 3 | 3 | Hecho |
 | HU-013 | Reporte exportable de clasificación ABC | 5 | 3 | 3 | Hecho |
-| HU-014 | Configuración de nivel de servicio y lead time | 5 | 4 | 4 | Pendiente |
-| HU-015 | Cálculo del stock de seguridad | 8 | 4 | 4 | Pendiente |
-| HU-016 | Cálculo del punto de reorden | 8 | 4 | 4 | Pendiente |
+| HU-014 | Configuración de nivel de servicio y lead time | 5 | 4 | 4 | Hecho |
+| HU-015 | Cálculo del stock de seguridad | 8 | 4 | 4 | Hecho |
+| HU-016 | Cálculo del punto de reorden | 8 | 4 | 4 | Hecho |
 | HU-017 | Alertas de punto de reorden | 5 | 5 | 5 | Pendiente |
 | HU-018 | Detección de productos sin rotación | 8 | 5 | 5 | Pendiente |
 | HU-019 | Valorización del capital inmovilizado | 5 | 5 | 5 | Pendiente |

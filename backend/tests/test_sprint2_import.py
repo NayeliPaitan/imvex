@@ -246,6 +246,7 @@ def test_archivos_invalidos(client, auth_headers, admin_a, prods):
     assert client.get(BASE, headers=h).json() == []
 
 
+@pytest.mark.slow
 def test_limite_de_20000_filas(client, auth_headers, admin_a, prods):
     rows = "\n".join(f"01/03/2026,ARR-1,{i},," for i in range(1, 20002))
     r = _preview(client, auth_headers(admin_a), csv_file(f"{HEADER}\n{rows}\n"))

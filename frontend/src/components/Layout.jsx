@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Building2, Package, ShoppingCart,
   Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
   Link as LinkIcon, Upload, UserCog, FileUp,
-  Sun, Moon, Truck, BookOpen, BarChart3,
+  Sun, Moon, Truck, BookOpen, BarChart3, PackageCheck,
 } from 'lucide-react'
 import api from '../api'
 import { useToast } from '../hooks/useToast'
@@ -41,6 +41,7 @@ const COMPANY_NAV = [
 
   { section: 'Análisis' },
   { to: '/company/abc',         label: 'Clasificación ABC', icon: BarChart3 },
+  { to: '/company/parameters',  label: 'Stock y reorden', icon: PackageCheck },
 
   { section: 'Administración' },
   { to: '/company/users',      label: 'Usuarios',    icon: UserCog },
@@ -54,6 +55,7 @@ const INVENTORY_MANAGER_NAV = [
   { to: '/company/categories', label: 'Categorías',  icon: Tags },
   { to: '/company/suppliers',  label: 'Proveedores', icon: Truck },
   { to: '/company/kardex',     label: 'Kardex',      icon: BookOpen },
+  { to: '/company/parameters', label: 'Stock y reorden', icon: PackageCheck },
 ]
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────

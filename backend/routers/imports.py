@@ -14,6 +14,7 @@ import models
 from auth import get_company_id, get_current_user, require_roles
 from database import get_db
 from services import sales_import as si
+from services.reorder_runner import safe_recalculate
 from timeutils import _tz
 
 R = models.UserRole
@@ -151,6 +152,7 @@ def import_sales_file(db: Session, company_id: int, user_id: int, filename: str,
             db.add(models.SaleItem(sale_id=sale.id, product_id=product_id, quantity=qty,
                                    unit_price=price, subtotal=subtotal))
     db.commit()
+    safe_recalculate(db, company_id, {v.product_id for v in res.valid})  # T6
     db.refresh(batch)
     out = _batch_out(batch, sales_count=len(groups))
     out["rejected"] = res.rejected
@@ -204,10 +206,14 @@ def revert_batch(
         models.Sale.company_id == company_id, models.Sale.import_id == batch.id,
         models.Sale.source == "import",
     ).all()]
+    product_ids = set()
     if sale_ids:
+        product_ids = {pid for (pid,) in db.query(models.SaleItem.product_id).filter(
+            models.SaleItem.sale_id.in_(sale_ids)).distinct().all()}
         db.query(models.SaleItem).filter(models.SaleItem.sale_id.in_(sale_ids)).delete(synchronize_session=False)
         db.query(models.Sale).filter(models.Sale.id.in_(sale_ids)).delete(synchronize_session=False)
     batch.status = "reverted"
     db.commit()
+    safe_recalculate(db, company_id, product_ids)  # T6
     db.refresh(batch)
     return _batch_out(batch, 0)
