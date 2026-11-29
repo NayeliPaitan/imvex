@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Building2, Package, ShoppingCart,
   Boxes, Tags, LogOut, X, Camera, KeyRound, Save,
   Link as LinkIcon, Upload, UserCog, FileUp,
-  Sun, Moon, Truck, BookOpen, BarChart3, PackageCheck, Bell, Archive,
+  Sun, Moon, Truck, BookOpen, BarChart3, PackageCheck, Bell, Archive, FileText, Menu,
 } from 'lucide-react'
 import api from '../api'
 import { useToast } from '../hooks/useToast'
@@ -44,6 +44,7 @@ const COMPANY_NAV = [
   { to: '/company/parameters',  label: 'Stock y reorden', icon: PackageCheck },
   { to: '/company/alerts',      label: 'Alertas',         icon: Bell },
   { to: '/company/dead-stock',  label: 'Capital inmovilizado', icon: Archive },
+  { to: '/company/reports',     label: 'Reportes',        icon: FileText },
 
   { section: 'Administración' },
   { to: '/company/users',      label: 'Usuarios',    icon: UserCog },
@@ -261,7 +262,7 @@ function ProfileModal({ user, onClose, onSave }) {
 }
 
 // ─── Campana de alertas (HU-017): contador de no leídas, cada 60 s y al navegar ─
-function AlertBell() {
+function AlertBell({ className = '' }) {
   const [count, setCount] = useState(0)
   const location = useLocation()
   useEffect(() => {
@@ -274,7 +275,7 @@ function AlertBell() {
     return () => { alive = false; clearInterval(timer) }
   }, [location.pathname])
   return (
-    <NavLink to="/company/alerts" title={count ? `${count} alerta(s) sin leer` : 'Alertas'}
+    <NavLink to="/company/alerts" className={className} title={count ? `${count} alerta(s) sin leer` : 'Alertas'}
       style={{ marginLeft: 'auto', position: 'relative', display: 'inline-flex', color: 'var(--text-secondary)' }}>
       <Bell size={17} />
       {count > 0 && (
@@ -292,6 +293,8 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
   const { user, logout, updateUser } = useAuth()
   const navigate = useNavigate()
   const [showProfile, setShowProfile] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)   // barra lateral en pantallas < 900 px
+  const location = useLocation()
   // modo dark 
   const [themeMode, setThemeMode] = useState(
     localStorage.getItem('theme') || 'dark'
@@ -303,6 +306,15 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
   }, [themeMode])
 
 
+  // El menú móvil se cierra al navegar y con Escape
+  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   const navItems = isAdmin
     ? ADMIN_NAV
     : (user?.role === 'inventory_manager' ? INVENTORY_MANAGER_NAV : COMPANY_NAV)
@@ -312,12 +324,16 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
 
   return (
     <div className={`app-layout ${theme}`}>
-      <nav className="sidebar">
+      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+      <nav className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Menú principal">
         <div className="sidebar-logo">
           <span style={{ width:26, height:26, background:'var(--accent-dim)', border:'1px solid var(--accent)', borderRadius:6, display:'inline-flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:'var(--accent)', flexShrink:0 }}>S</span>
           {/* name the layout */}
           {isAdmin ? 'IMVEX' : 'Inventario'}
-          {!isAdmin && ['company_admin', 'inventory_manager'].includes(user?.role) && <AlertBell />}
+          {!isAdmin && ['company_admin', 'inventory_manager'].includes(user?.role) && <AlertBell className="bell-desktop" />}
+          <button className="btn btn-ghost btn-icon btn-sm sidebar-close" onClick={() => setMenuOpen(false)} aria-label="Cerrar menú">
+            <X size={15}/>
+          </button>
         </div>
         <div style={{ flex:1, padding:'8px 0' }}>
           {navItems.map((item, i) => {
@@ -378,6 +394,14 @@ export default function Layout({ children, isAdmin = false, theme = '' }) {
       </nav>
 
       <main className="main-content">
+        <header className="mobile-topbar">
+          <button className="btn btn-ghost btn-icon" onClick={() => setMenuOpen(true)} aria-label="Abrir menú"
+            aria-expanded={menuOpen}>
+            <Menu size={18}/>
+          </button>
+          <span style={{ fontWeight: 700, color: 'var(--accent)' }}>{isAdmin ? 'IMVEX' : 'Inventario'}</span>
+          {!isAdmin && ['company_admin', 'inventory_manager'].includes(user?.role) && <AlertBell className="bell-mobile" />}
+        </header>
         <div className="page-body">{children}</div>
       </main>
 

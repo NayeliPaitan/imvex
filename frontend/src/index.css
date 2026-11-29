@@ -289,3 +289,79 @@ tr:last-child td { border-bottom: none; }
 .flex-row { display: flex; align-items: center; gap: 10px; }
 .flex-1 { flex: 1; }
 .ml-auto { margin-left: auto; }
+
+/* ─── Diseño adaptable (HU-022) ─────────────────────────────────────────────── */
+.main-content { min-width: 0; }
+.mobile-topbar, .sidebar-backdrop, .sidebar-close, .bell-mobile { display: none; }
+.stack-sm { /* se apila en una columna en pantallas pequeñas */ }
+
+/* Tarjetas de indicadores del dashboard */
+.indicator-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.dashboard-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+@media (max-width: 1100px) {
+  .indicator-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 899px) {
+  .app-layout { flex-direction: column; height: 100vh; height: 100dvh; }
+
+  /* Barra lateral oculta; se abre con el botón de menú y se cierra al navegar */
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 1100;
+    width: 260px; max-width: 85vw; transform: translateX(-100%);
+    transition: transform 0.2s ease; box-shadow: var(--shadow-elevated);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 1090; background: rgba(0, 0, 0, 0.55); }
+  .sidebar-close { display: inline-flex; margin-left: 8px; }
+  .bell-desktop { margin-left: auto; }
+  .mobile-topbar {
+    display: flex; align-items: center; gap: 10px; height: 52px; flex-shrink: 0; padding: 0 12px;
+    background: var(--bg-surface); border-bottom: 1px solid var(--border);
+  }
+  .bell-mobile { display: inline-flex; }
+  .page-body { padding: 14px; }
+  .page-header { flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .page-header > * { min-width: 0; }
+  .page-title { font-size: 18px; }
+
+  /* Las tablas se desplazan dentro de su tarjeta, no la página */
+  .card, .table-container { overflow-x: auto !important; max-width: 100%; }
+  .card { padding: 14px; }
+  .card table { min-width: 560px; }
+
+  /* Barras de filtros y botones: se parten en varias líneas y los campos ocupan el ancho */
+  .flex-row { flex-wrap: wrap; }
+  .flex-row > * { min-width: 0; max-width: 100%; }
+  .flex-row > .form-input[style*="width"], .flex-row > select[style*="width"] { width: 100% !important; }
+  .flex-row > div[style*="max-width"] { max-width: 100% !important; flex-basis: 100%; }
+
+  /* Grillas a una columna */
+  .stats-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .grid-2, .stack-sm, .dashboard-panels { grid-template-columns: 1fr !important; }
+  .indicator-grid { grid-template-columns: 1fr; }
+
+  /* Punto de venta: barra superior en dos filas */
+  .pos-root { height: 100vh; height: 100dvh; }
+  .pos-header { height: auto !important; flex-wrap: wrap; padding: 8px 12px !important; row-gap: 6px; }
+  .pos-tabs { order: 5; width: 100%; margin-left: 0 !important; overflow-x: auto; }
+  .pos-tabs button { white-space: nowrap; }
+
+  /* Punto de venta: productos arriba y carrito debajo, a todo el ancho */
+  .pos-split { flex-direction: column; overflow-y: auto !important; }
+  .pos-products { flex: none !important; height: 62vh; border-right: none !important; border-bottom: 1px solid var(--border); }
+  .pos-cart { width: 100% !important; flex-shrink: 0; }
+
+  /* Modales a todo el ancho disponible */
+  .modal-overlay { padding: 8px; }
+  .modal { max-width: 100% !important; padding: 16px; max-height: 94vh; }
+  .modal-footer { flex-wrap: wrap; }
+  .toast-container { left: 12px; right: 12px; bottom: 12px; }
+  .toast { min-width: 0; }
+}
+
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .form-input, select.form-input { font-size: 16px; } /* evita el zoom automático en iOS */
+}

@@ -286,10 +286,10 @@ export default function POS() {
 
   // ─── Render ───────────────────────────────────────────────────────────────────
   return (
-    <div style={{ height:'100vh', display:'flex', flexDirection:'column', background:'var(--bg-base)', overflow:'hidden' }} className="theme-company">
+    <div style={{ height:'100vh', display:'flex', flexDirection:'column', background:'var(--bg-base)', overflow:'hidden' }} className="theme-company pos-root">
 
       {/* ── Topbar ── */}
-      <header style={{
+      <header className="pos-header" style={{
         height:50, background:'var(--bg-surface)', borderBottom:'1px solid var(--border)',
         display:'flex', alignItems:'center', padding:'0 16px', gap:10, flexShrink:0,
       }}>
@@ -300,7 +300,7 @@ export default function POS() {
         <span style={{ padding:'2px 8px', background:'var(--accent-dim)', color:'var(--accent)', borderRadius:99, fontSize:10, fontWeight:700, border:'1px solid var(--accent)' }}>CAJA</span>
 
         {/* Tabs */}
-        <div style={{ marginLeft:16, display:'flex', gap:2 }}>
+        <div className="pos-tabs" style={{ marginLeft:16, display:'flex', gap:2 }}>
           {[
             { key:'venta',     label:'Nueva Venta',    icon:ShoppingCart },
             { key:'historial', label:'Historial Hoy',  icon:ClipboardList },
@@ -331,10 +331,10 @@ export default function POS() {
           TAB: NUEVA VENTA
       ══════════════════════════════════════════════════ */}
       {tab === 'venta' && (
-        <div style={{ flex:1, display:'flex', overflow:'hidden' }}>
+        <div className="pos-split" style={{ flex:1, display:'flex', overflow:'hidden' }}>
 
           {/* LEFT — Productos */}
-          <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden', borderRight:'1px solid var(--border)' }}>
+          <div className="pos-products" style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden', borderRight:'1px solid var(--border)' }}>
             {/* Búsqueda */}
             <div style={{ padding:'10px 12px', background:'var(--bg-surface)', borderBottom:'1px solid var(--border)', display:'flex', gap:8 }}>
               <div style={{ position:'relative', flex:1 }}>
@@ -382,7 +382,7 @@ export default function POS() {
           </div>
 
           {/* RIGHT — Carrito */}
-          <div style={{ width:320, display:'flex', flexDirection:'column', background:'var(--bg-surface)', flexShrink:0 }}>
+          <div className="pos-cart" style={{ width:320, display:'flex', flexDirection:'column', background:'var(--bg-surface)', flexShrink:0 }}>
             {/* Header carrito */}
             <div style={{ padding:'10px 14px', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'center', gap:8 }}>
               <ShoppingCart size={14} color="var(--accent)" />

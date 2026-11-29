@@ -309,3 +309,15 @@ class DeadStockRecord(Base):
     last_sale_date        = Column(Date, nullable=True)
     run     = relationship("DeadStockRun", back_populates="records")
     product = relationship("Product")
+
+
+class PasswordResetToken(Base):
+    """Token de recuperacion de contrasena (HU-003, D-26): un solo uso; solo se guarda su hash SHA-256."""
+    __tablename__ = "password_reset_tokens"
+    id         = Column(Integer, primary_key=True)
+    user_id    = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at    = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    user = relationship("User")

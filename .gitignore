@@ -9,3 +9,7 @@ venv/
 # Node - NO subir
 node_modules/
 dist/
+
+# Cobertura de pruebas
+.coverage
+htmlcov/

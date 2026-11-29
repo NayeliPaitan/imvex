@@ -44,6 +44,25 @@ def _check_password(value: str) -> str:
     return value
 
 
+class ForgotPasswordRequest(BaseModel):
+    identifier: str = Field(min_length=1, max_length=150)
+
+    @field_validator("identifier")
+    @classmethod
+    def _identifier(cls, v):
+        return _no_control(v.strip())
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password(cls, v):
+        return _check_password(v)
+
+
 class ProfileUpdate(BaseModel):
     _ctrl = _mk_ctrl("full_name")
     full_name: Optional[str] = Field(default=None, max_length=200)

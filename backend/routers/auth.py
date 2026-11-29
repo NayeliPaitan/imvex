@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import timedelta
 import base64
@@ -6,6 +6,8 @@ import base64
 from database import get_db
 import models, schemas
 from imageutils import detect_image_type
+from services import password_reset
+from datetime import datetime, timezone
 from auth import verify_password, create_access_token, get_current_user, get_password_hash, ACCESS_TOKEN_EXPIRE_MINUTES
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -80,3 +82,32 @@ async def upload_avatar(
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.post("/forgot-password")
+def forgot_password(payload: schemas.ForgotPasswordRequest, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """HU-003: la respuesta es siempre la misma, exista o no la cuenta (D-26)."""
+    pending = password_reset.request_reset(db, payload.identifier)
+    if pending:  # el correo sale en segundo plano: la respuesta no espera al SMTP (no revela si hubo envio)
+        background.add_task(password_reset.deliver_email, *pending)
+    return {"message": password_reset.GENERIC_MESSAGE}
+
+
+@router.post("/reset-password")
+def reset_password(payload: schemas.ResetPasswordRequest, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    T = models.PasswordResetToken
+    row = db.query(T).filter(T.token_hash == password_reset.hash_token(payload.token)).first()
+    if row is None or row.used_at is not None or row.expires_at <= now or not row.user or not row.user.is_active:
+        raise HTTPException(status_code=400, detail=password_reset.INVALID_MESSAGE)
+    # Uso unico, tambien ante solicitudes simultaneas: solo una gana el UPDATE condicionado
+    claimed = db.query(T).filter(T.id == row.id, T.used_at.is_(None)).update(
+        {T.used_at: now}, synchronize_session=False)
+    if not claimed:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=password_reset.INVALID_MESSAGE)
+    row.user.hashed_password = get_password_hash(payload.new_password)
+    # Invalida los demas tokens del usuario
+    db.query(T).filter(T.user_id == row.user_id, T.used_at.is_(None)).update({T.used_at: now}, synchronize_session=False)
+    db.commit()
+    return {"message": "Contraseña actualizada. Ya puedes iniciar sesión"}

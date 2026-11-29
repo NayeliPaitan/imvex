@@ -10,7 +10,7 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 |---|---|---|---|---|---|
 | HU-001 | Inicio de sesión con token JWT | 5 | 1 | 1 | Hecho |
 | HU-002 | Registro de usuarios y asignación de roles | 5 | 1 | 1 | Hecho |
-| HU-003 | Recuperación de contraseña | 3 | 6 | 6 | Pendiente |
+| HU-003 | Recuperación de contraseña | 3 | 6 | 6 | Hecho |
 | HU-004 | Registro y edición de productos (proveedor: Sprint 3) | 5 | 1 | 1 | Hecho |
 | HU-005 | Organización por categoría y línea | 3 | 1 | 1 | Hecho |
 | HU-006 | Registro de proveedores y tiempo de entrega | 3 | 3 | 3 | Hecho |
@@ -27,9 +27,9 @@ Estado: **Pendiente** · **En curso** · **Hecho** (cumple la Definition of Done
 | HU-017 | Alertas de punto de reorden | 5 | 5 | 5 | Hecho |
 | HU-018 | Detección de productos sin rotación | 8 | 5 | 5 | Hecho |
 | HU-019 | Valorización del capital inmovilizado | 5 | 5 | 5 | Hecho |
-| HU-020 | Dashboard de indicadores de inventario | 8 | 6 | 6 | Pendiente |
-| HU-021 | Generación y exportación de reportes | 5 | 6 | 6 | Pendiente |
-| HU-022 | Acceso web multiplataforma | 5 | 6 | 6 | Pendiente |
+| HU-020 | Dashboard de indicadores de inventario | 8 | 6 | 6 | Hecho |
+| HU-021 | Generación y exportación de reportes | 5 | 6 | 6 | Hecho |
+| HU-022 | Acceso web multiplataforma | 5 | 6 | 6 | Hecho |
 | | **Total historias de usuario** | **122** | | | |
 
 ## Historias de riesgo

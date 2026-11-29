@@ -145,7 +145,7 @@ export default function Sales() {
       {/* New Sale Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
-          <div className="modal" style={{ maxWidth: 700, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, padding: 0, overflow: 'hidden' }}>
+          <div className="modal stack-sm" style={{ maxWidth: 700, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, padding: 0, overflow: 'hidden' }}>
             {/* Left: Product picker */}
             <div style={{ padding: 20, borderRight: '1px solid var(--border)', overflowY: 'auto', maxHeight: '80vh' }}>
               <div style={{ fontWeight: 600, marginBottom: 12, fontSize: 13 }}>Agregar productos</div>

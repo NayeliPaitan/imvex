@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 
 import Login            from './pages/Login'
+import ForgotPassword   from './pages/ForgotPassword'
+import ResetPassword    from './pages/ResetPassword'
 import AdminDashboard   from './pages/admin/Dashboard'
 import AdminCompanies   from './pages/admin/Companies'
 import CompanyDashboard from './pages/company/Dashboard'
@@ -17,6 +19,7 @@ import AbcReport        from './pages/company/AbcReport'
 import Parameters       from './pages/company/Parameters'
 import Alerts           from './pages/company/Alerts'
 import DeadStock        from './pages/company/DeadStock'
+import Reports          from './pages/company/Reports'
 import POS              from './pages/pos/POS'
 
 function homeFor(role) {
@@ -65,6 +68,10 @@ export default function App() {
           loading ? <Cargando /> : (user ? <HomeRedirect /> : <Login />)
         } />
 
+        {/* Recuperación de contraseña — públicas */}
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
         {/* ── Superadmin ── */}
         <Route path="/admin" element={
           <RequireAuth allowedRoles={['superadmin']}><AdminDashboard /></RequireAuth>
@@ -109,6 +116,9 @@ export default function App() {
         } />
         <Route path="/company/dead-stock" element={
           <RequireAuth allowedRoles={['company_admin']}><DeadStock /></RequireAuth>
+        } />
+        <Route path="/company/reports" element={
+          <RequireAuth allowedRoles={['company_admin']}><Reports /></RequireAuth>
         } />
         <Route path="/company/inventory" element={
           <RequireAuth allowedRoles={['company_admin', 'inventory_manager']}><Inventory /></RequireAuth>

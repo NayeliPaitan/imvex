@@ -20,7 +20,7 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 - `companies`: multiempresa.
 - `sales` y `sale_items`: ventas y POS. Son la fuente de la demanda; `sales.source` distingue `pos`, `inventory` e `import` (Sprint 2).
 - `sales_imports`: lotes de importación del historial (HU-007, Sprint 2).
-- `password_reset_tokens`: HU-003.
+- `password_reset_tokens`: HU-003 (Sprint 6, migración 0008). Guarda solo el hash SHA-256 del token, con vencimiento y fecha de uso (D-26).
 - `company_settings`: parámetros por empresa.
 
 ## Roles
@@ -39,5 +39,18 @@ La Tesis (Tabla 34) describe un modelo de nueve entidades para una sola empresa.
 | Tabla 35, ClasificarABC | `backend/services/abc.py` (`classify_abc`) y `abc_runner.py` (Sprint 3, implementado) |
 | Tabla 36, CalcularStockSeguridadYPuntoReorden | `backend/services/reorder.py` (`compute_reorder`) y `reorder_runner.py` (Sprint 4, implementado) |
 | Tabla 37, DetectarCapitalInmovilizado | `backend/services/dead_stock.py` (`detect_dead_stock`) y `dead_stock_runner.py` (Sprint 5, implementado) |
+
+## Indicadores de la Tabla 3 (Sprint 6, HU-020)
+
+Se calculan en `backend/services/indicators.py` según la decisión D-25 y se exponen en `GET /api/dashboard/indicators`.
+
+| Indicador (Tabla 3) | Función | Fórmula implementada |
+|---|---|---|
+| Índice de rotación de inventario | `rotation` | Costo de ventas del mes ÷ inventario promedio, es decir (valor inicial + valor final) ÷ 2. El stock inicial se reconstruye con los movimientos. |
+| Exactitud de la clasificación ABC | `live_indicators` (última ejecución del ABC) | Productos cuya categoría automática coincide con `manual_abc` ÷ productos con clasificación manual × 100 |
+| Porcentaje de capital inmovilizado | `live_indicators` (`dead_stock_runner.analyze`) | Valor sin rotación ÷ valor del inventario × 100, con el umbral de la empresa |
+| Porcentaje de quiebres de stock | `stockouts` | Movimientos que dejan el stock en 0 ÷ ventas `pos` + `inventory` del mes × 100 |
+
+**Reportes (HU-021):** `backend/services/reports.py`, `report_export.py` y `routers/reports.py`.
 
 Este documento se actualiza al cierre de cada Sprint con las rutas reales.

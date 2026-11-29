@@ -1,11 +1,16 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { Package2, LogIn, AlertCircle, Eye, EyeOff, Copy, Check } from 'lucide-react'
+import { Package2, LogIn, AlertCircle, Eye, EyeOff, Copy, Check, CheckCircle2 } from 'lucide-react'
+
+// Las cuentas demo solo se muestran si el entorno lo pide (docker-compose en desarrollo).
+const SHOW_DEMO_ACCOUNTS = import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
 
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const successMessage = location.state?.message || ''
   
   // 1. Añadido campo 'rememberMe' al estado del formulario
   const [form, setForm] = useState({ username: '', password: '', rememberMe: false })
@@ -138,24 +143,29 @@ export default function Login() {
                 </div>
               </div>
               {/* Enlace de recuperación de la contraseña */}
-                  <div style={{ textAlign: 'right', marginTop: -4 }}>
-                    <a 
-                      href="/forgot-password" 
-                      style={{ 
-                        fontSize: 12, 
-                        color: 'var(--accent)', 
-                        textDecoration: 'none',
-                        opacity: loading ? 0.5 : 1,
-                        pointerEvents: loading ? 'none' : 'auto'
-                      }}
-                      onClick={(e) => {
-                        if (loading) e.preventDefault();
-                        // Aquí usare navigate('/forgot-password') aun falta crear la ruta
-                      }}
-                    >
-                      ¿Olvidaste tu contraseña?
-                    </a>
-                  </div>
+              <div style={{ textAlign: 'right', marginTop: -4 }}>
+                <Link
+                  to="/forgot-password"
+                  style={{
+                    fontSize: 12, color: 'var(--accent)', textDecoration: 'none',
+                    opacity: loading ? 0.5 : 1, pointerEvents: loading ? 'none' : 'auto',
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
+
+              {successMessage && (
+                <div role="status" style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  padding: '10px 12px', background: 'var(--success-dim)',
+                  border: '1px solid var(--success)', borderRadius: 'var(--radius-sm)',
+                  color: 'var(--success)', fontSize: 13,
+                }}>
+                  <CheckCircle2 size={15} />
+                  {successMessage}
+                </div>
+              )}
 
                   {error && (
                     <div style={{
@@ -228,7 +238,8 @@ export default function Login() {
           </form>
         </div>
 
-        {/* Demo MEJORADO CON CLICK PARA COPIAR Y AUTOCOMPLETAR */}
+        {/* Demo MEJORADO CON CLICK PARA COPIAR Y AUTOCOMPLETAR (solo con VITE_SHOW_DEMO_ACCOUNTS=true) */}
+        {SHOW_DEMO_ACCOUNTS && (
         <div style={{
           marginTop: 20, padding: '12px 16px',
           background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -265,6 +276,7 @@ export default function Login() {
             ))}
           </div>
         </div>
+        )}
             {/*estilo*/}
               <style>{`
                 @keyframes spin {

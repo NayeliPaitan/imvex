@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 import models
 from services import alerts, reorder
@@ -189,3 +189,27 @@ def param_row(product: models.Product, param: Optional[models.InventoryParameter
         "status_label": STATUS_LABELS.get(param.status) if param else None,
         "calculated_at": param.calculated_at.isoformat() if param and param.calculated_at else None,
     }
+
+
+def reorder_items(db: Session, company_id: int) -> List[Dict[str, Any]]:
+    """Productos activos por reponer (stock <= ROP, D-20), del mayor faltante al menor. No recalcula nada."""
+    P, I = models.Product, models.InventoryParameter
+    rows = (
+        db.query(P, I).join(I, I.product_id == P.id)
+        .options(joinedload(P.supplier))
+        .filter(P.company_id == company_id, P.is_active == True,  # noqa: E712
+                I.reorder_point.isnot(None), P.stock <= I.reorder_point)
+        .all()
+    )
+    items = []
+    for p, i in rows:
+        stock = p.stock or 0
+        rop = float(i.reorder_point)
+        items.append({
+            "product_id": p.id, "code": p.code, "name": p.name, "stock": stock, "reorder_point": rop,
+            "shortfall": round(rop - stock, 2),
+            "supplier_name": p.supplier.name if p.supplier else None,
+            "lead_time_days": i.lead_time_used,
+        })
+    items.sort(key=lambda r: (-r["shortfall"], r["name"], r["product_id"]))
+    return items
